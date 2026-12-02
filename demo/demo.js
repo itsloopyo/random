@@ -13,7 +13,7 @@
 import { CentreRefusedError, listCameras, startHeadTracker } from '../dist/index.js';
 import { AdsFade, scaleAngleForZoom, scaleLeanForZoom, splitLean } from './ads.js';
 import { createRenderer, EYE_RELIEF, GUN_DROP, GUN_SIDE, MUZZLE, SIGHTS_DROP } from './render.js';
-import { cameraFov, cameraHandedOn, dropCentre, handCameraOn, keepCentre, keptCentre, poseReadsControl, showLabs, smoothingControls } from './shared.js';
+import { cameraFov, cameraHandedOn, dropCentre, handCameraOn, keepCentre, keptCentre, poseReadsControl, remember, remembered, showLabs, smoothingControls } from './shared.js';
 import { aimGun, barrelFrom, gunOn, lessonText, startLesson, updateLesson } from './tutorial.js';
 import { castRay, eyeOf, knockDown, movePlayer, moveTargets, newPlayer, newTargets, TARGET_HEIGHT } from './world.js';
 
@@ -33,6 +33,7 @@ const hint = document.getElementById('hint');
 const note = document.getElementById('note');
 const panel = document.getElementById('panel');
 const errorOut = document.getElementById('error');
+const lastRunOut = document.getElementById('last-run');
 const startButton = document.getElementById('start');
 const playButton = document.getElementById('play');
 const lessonButton = document.getElementById('lesson');
@@ -156,6 +157,7 @@ async function showCameras() {
 }
 
 function stopped(message) {
+  trailEnded(message);
   tracker = null;
   if (!paused) dropCentre();
   // (Paused, the tutorial waits for the camera to come back.)
@@ -171,6 +173,62 @@ function stopped(message) {
   if (message) leavePlay();
   menu();
   if (!playing) startButton.focus({ preventScroll: true });
+}
+
+// Safari on a phone reloads a page whose process it ended, and says nothing of why. What a run
+// was doing each second is kept in this browser until it is stopped or the page is left, so a
+// run that ended neither way, or ended on an error, is told on the menu once when the page comes
+// back. A run holds a lock named for the trail while it goes on, which the browser lets go with
+// the page's process, so a trail whose lock is held is another tab's run, and is left alone.
+const TRAIL = 'headshot-demo-trail';
+const SECONDS_KEPT = 8;
+let trail = null, letTrailGo = null;
+const keepTrail = () => remember(TRAIL, { ...trail, at: Date.now() });
+function trailBegun() {
+  trail = { from: Date.now(), backend: null, ended: false, seconds: [] };
+  keepTrail();
+  letTrailGo?.();
+  navigator.locks?.request(TRAIL, () => new Promise((done) => (letTrailGo = done)));
+}
+function trailEnded(error) {
+  if (!trail || trail.ended) return;
+  trail.ended = true;
+  if (error) trail.error = error;
+  keepTrail();
+  letTrailGo?.();
+  letTrailGo = null;
+}
+function trailSecond() {
+  const s = tracker?.status;
+  if (!trail || trail.ended || !s) return;
+  const box = s.head_box ? Math.round(s.head_box.bottom - s.head_box.top) : null;
+  trail.seconds.push({
+    t: Math.round((Date.now() - trail.from) / 1000),
+    doing: lesson ? `tutorial ${lesson.step}` : playing ? 'play' : 'menu',
+    tracking: s.tracking,
+    hz: Math.round(s.rate_hz),
+    poseMs: Math.round(s.pose_ms),
+    frame: `${s.frame_width}x${s.frame_height}`,
+    screen: screen.orientation?.angle ?? null,
+    head: box,
+    tilt: tilt.replace(' | ', ''),
+  });
+  if (trail.seconds.length > SECONDS_KEPT) trail.seconds.shift();
+  keepTrail();
+}
+setInterval(trailSecond, 1000);
+addEventListener('pagehide', () => trailEnded());
+const lastRun = remembered(TRAIL, null);
+window.headshotDemo.lastRun = lastRun;
+function toldLastRun() {
+  if (!lastRun || (lastRun.ended && !lastRun.error)) return '';
+  remember(TRAIL, null);
+  const how = lastRun.error ? 'stopped on an error' : 'ended by itself';
+  const why = lastRun.error ? ` (${lastRun.error})` : '';
+  const last = lastRun.seconds.at(-1);
+  if (!last) return `The last run ${how} ${lastRun.backend ? 'before its first second was kept' : 'while the tracker was loading'}, ${Math.round((lastRun.at - lastRun.from) / 1000)} s after Start was pressed${why}.`;
+  const at = lastRun.seconds.map((x) => `${x.t} s ${x.doing}, ${x.tracking ? 'tracking' : 'no head'}, ${x.hz} Hz, pose ${x.poseMs} ms, head ${x.head ?? '-'} px, ${x.frame}, screen ${x.screen ?? '?'} deg${x.tilt ? `, ${x.tilt}` : ''}`);
+  return `The last run (${lastRun.backend}) ${how} about ${last.t + 1} s after Start was pressed${why}. Its last seconds:\n${at.join('\n')}`;
 }
 
 function failed(e) {
@@ -209,6 +267,7 @@ startButton.onclick = async () => {
   centred = centre !== undefined;
   unsay();
   tilt = '';
+  trailBegun();
   let started;
   try {
     started = await startHeadTracker({
@@ -234,6 +293,7 @@ startButton.onclick = async () => {
   // (The graphics went while it loaded, and the menu says so.)
   if (graphicsLost) return started.stop();
   tracker = started;
+  trail.backend = tracker.backend;
   // (The menu could be changed while it loaded.)
   tracker.setSmoothing(smoothing());
   tracker.setPoseReads(poseReads());
@@ -845,6 +905,13 @@ function frame(now) {
   });
 }
 menu();
+function tellLastRun() {
+  lastRunOut.textContent = toldLastRun();
+  lastRunOut.hidden = !lastRunOut.textContent;
+}
+// (A browser with no locks has no other tab's run to tell apart: pages without a secure context have neither locks nor a camera.)
+if (navigator.locks) navigator.locks.request(TRAIL, { ifAvailable: true }, (free) => free && tellLastRun());
+else tellLastRun();
 requestAnimationFrame(frame);
 showLabs(false);
 handCameraOn(() => (tracker ? cameraSelect.value : null));

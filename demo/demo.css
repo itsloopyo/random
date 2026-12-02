@@ -21,6 +21,7 @@ header strong { color: var(--amber); letter-spacing: 0.12em; text-transform: upp
 #panel h1 { margin: 0 0 12px; font-size: 21px; line-height: 1.25; }
 #panel p { margin: 14px 0 0; color: var(--dim); }
 #panel #error { color: #ff8f9c; }
+#panel #last-run { color: #ff8f9c; font-size: 12px; white-space: pre-line; }
 #panel #note { color: var(--ink); }
 #panel p.credit { font-size: 12px; line-height: 1.6; }
 #panel p.credit a { color: var(--dim); margin: 0 5px; }

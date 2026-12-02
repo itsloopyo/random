@@ -64,9 +64,12 @@ export function smoothingControls(changed) {
   // (A kept filter this page no longer offers leaves its picker empty.)
   if (!filterPick.value || !afterFilterPick.value) show(DEFAULT_SMOOTHING);
   for (const input of [filterPick, amount, holdMoves, afterFilterPick, afterHold]) input.addEventListener('input', chosen);
+  // (Defaults forgets what this browser kept rather than keeping today's defaults, so the page follows the package's
+  // defaults when they change.)
   document.getElementById('smoothing-defaults').addEventListener('click', () => {
     show(DEFAULT_SMOOTHING);
-    chosen();
+    write(local, SMOOTHING_KEY, null);
+    changed(current());
   });
   return current;
 }

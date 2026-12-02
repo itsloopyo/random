@@ -178,7 +178,7 @@ own if you want one.
 ### Smoothing
 
 ```js
-tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.2, afterHold: 0.25, afterHoldFilter: 'one-euro' });
+tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.5, afterHold: 1.0, afterHoldFilter: 'one-euro' });
 ```
 
 Those are the defaults, exported as `DEFAULT_SMOOTHING`.
@@ -201,10 +201,9 @@ it followed a turn 7 to 10 ms behind the pose on the owner's recordings. It has 
 still head steady and follows a moving one without the lag a fixed filter adds to slow turns.
 
 The filter after it smooths a moving head, and the pose trails the head by more the higher
-`afterHold` is. The default, `one-euro` at 0.25, is lighter than either setting below: it
-trails a turn less and lets more of the camera's noise through. On the owner's recordings
-`accela` at 0.65 trailed a turn of 5 to 20 degrees a second by about 0.14 s and a faster one by
-about 0.09 s. `one-euro` at 0.75 trailed by as much and was smoother on a move, but a still
+`afterHold` is. The default is `one-euro` at 1 with `holdMoves` at 0.5. On the owner's
+recordings `accela` at 0.65 trailed a turn of 5 to 20 degrees a second by about 0.14 s and a
+faster one by about 0.09 s. `one-euro` at 0.75 trailed by as much and was smoother on a move, but a still
 head swayed under it by about a tenth of a degree in yaw where under `accela` it swayed by a
 hundredth.
 
@@ -317,6 +316,8 @@ iPad and on the CPU elsewhere; `?backend=wasm`, `webgpu` or `auto` in the addres
 The menu sets the smoothing as `setSmoothing` takes it, starting from `DEFAULT_SMOOTHING`. It
 also sets the reads a frame, 4, 6 or 19, as `setPoseReads` takes them (`'four'`, `'spread'`,
 `'all'`), and they change on the running tracker. The browser keeps both for the next visit.
+The smoothing's Defaults button forgets the kept smoothing, so from then on the menu starts from
+whatever `DEFAULT_SMOOTHING` is in the package it loads.
 
 With the sights up it works as the head-tracking mods' default aim mode, sights locked. The view
 zooms in 1.5 times, and the head's turn and the lean across the view are scaled down by the
