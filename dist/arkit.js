@@ -3,7 +3,7 @@
 import { smoothedHost } from './smoothed.js';
 /** How much firmer the filter after Hold is for ARKit than a page asks (0 to 1, the knob's scale, up to 1): an iPad
  *  held in the hands wobbles, and its poses come at 60 a second to a page that may draw fewer, so the view judders at
- *  what suits a webcam on a desk. */
+ *  what suits a webcam on a desk. (The core's output::ARKIT_FIRMER_AFTER_HOLD.) */
 const FIRMER_AFTER_HOLD = 0.15;
 /**
  * The app's ARKit tracker, as a NativeHost to give startHeadTracker (or prepareHeadTracker)

@@ -31,6 +31,13 @@ each system it was built for:
 | GeoCalib pinhole weights, changed | release v1.0 | CC BY 4.0, copyright 2024 ETH Zurich | `dist/host/models/geocalib`, with its `LICENSE` beside it; on `darwin-arm64`, also the Core ML programs made from it for `headshot-vision` (`geocalib-pinhole-544x320.mlpackage`, `geocalib-pinhole-416x320.mlpackage`, written by `tools/coreml_models.py`) in `geocalib` in the system's folder, with the same `LICENSE` beside them |
 | Headshot models | see below | Headshot Model Licence, copyright itsloopyo | `dist/host/models`, with `models/LICENSE` beside them; on `darwin-arm64`, also the Core ML nets made from them (`pose-c4-b4.mlpackage`, `pose-c4-b1.mlpackage`, `head-localizer.mlpackage`, `head-landmarks.mlpackage`, written by `tools/coreml_models.py`) in the system's folder, with `models/LICENSE` beside them as `models.LICENSE` |
 
+The Godot addon, the Unity package and the Unreal plugin (`godot-addon`, `unity-package` and
+`unreal-plugin` in `pixi.toml`) also carry the changed GeoCalib pinhole weights (CC BY 4.0,
+copyright 2024 ETH Zurich), each with its licence beside it: `models/geocalib` in the addon,
+`Runtime/Resources/Headshot/geocalib` in the package (the licence as `LICENSE.txt`) and
+`Models/geocalib` in the plugin. Each also has a copy of that licence, `geocalib.LICENSE`, among
+its licences.
+
 An iOS static library built from this repository (`pixi run ios-lib`, then
 `ios-xcframework`) contains `headshot-ffi` and the `headshot` crate:
 

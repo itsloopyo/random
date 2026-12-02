@@ -260,7 +260,7 @@ export class PoseFilter {
     }
     /**
      * [`WEBCAM_SMOOTHING`], on Hold whatever its engine (these poses come with no picture for Steady), with
-     * [`AFTER_HOLD`] after it.
+     * [`POSE_FILTER_AFTER_HOLD`] after it.
      */
     constructor() {
         const ret = wasm.posefilter_new();
@@ -277,7 +277,7 @@ export class PoseFilter {
     /**
      * As [`HeadTracker::set_smoothing`], but for "steady" (Steady reads the Headshot tracker's
      * picture, which a pose from elsewhere does not come with), and with no filter after Hold
-     * named it is [`AFTER_HOLD`]'s.
+     * named it is [`POSE_FILTER_AFTER_HOLD`]'s.
      * @param {string} filter
      * @param {number} amount
      * @param {number} hold_moves

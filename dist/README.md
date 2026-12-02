@@ -133,7 +133,7 @@ both are ready.
 | `backend` | `'wasm'` (the CPU), `'webgpu'` or `'native'`. Unset or `'auto'`: the native tracker if `native` is given and it starts; otherwise, on a phone or tablet whose browser has WebGPU (unless `cpuWorkers` is given), whichever of `'webgpu'` and `'wasm'` is the faster when timed at the start, and `'wasm'` everywhere else. |
 | `native` | The app's native tracker, in an Electron app. See [In an Electron app](#in-an-electron-app). |
 | `cpuWorkers` | How many workers run the pose net on the CPU. Unset, the core count less two, from 1 to 4. |
-| `fovDeg` | The camera's diagonal field of view in degrees. Unset, 56. |
+| `fovDeg` | The camera's diagonal field of view in degrees. Unset, 56 (`DEFAULT_FOV_DEG`). |
 | `smoothing` | See [Smoothing](#smoothing). |
 | `poseReads` | How many times a tracked frame reads the head with the pose net: `'four'` (unset), `'spread'` (six), `'all'` (19) or `'one'`. With more than one, the first read gives the head's place and size and its rotation is the average of the others', so more reads average more of the pose net's noise out of the rotation and are more work for the pose net every frame. In the browser and in the native tracker; a tracker with no pose net (ARKit, Vision) takes no notice of it. |
 | `video` | A playing `<video>` of the camera. Unset, the tracker opens a camera itself and closes it at `stop()`. |
@@ -178,7 +178,7 @@ own if you want one.
 ### Smoothing
 
 ```js
-tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.5, afterHold: 0.65, afterHoldFilter: 'accela' });
+tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.2, afterHold: 0.25, afterHoldFilter: 'one-euro' });
 ```
 
 Those are the defaults, exported as `DEFAULT_SMOOTHING`.
@@ -189,7 +189,7 @@ Those are the defaults, exported as `DEFAULT_SMOOTHING`.
 | `amount` | For `hold`, `accela` and `one-euro`: 0 lightest to 1 heaviest. `steady` has no amount. |
 | `holdMoves` | For `hold`: how firmly an axis the head isn't moving is held while another moves, 0 to 1. |
 | `afterHold` | For `hold`: the amount of a second filter run after it, 0 for none. |
-| `afterHoldFilter` | That filter: `'accela'` (the default) or `'one-euro'`. |
+| `afterHoldFilter` | That filter: `'one-euro'` (the default) or `'accela'`. |
 
 No filter runs twice. `off` is the pose as the tracker read it.
 
@@ -201,12 +201,12 @@ it followed a turn 7 to 10 ms behind the pose on the owner's recordings. It has 
 still head steady and follows a moving one without the lag a fixed filter adds to slow turns.
 
 The filter after it smooths a moving head, and the pose trails the head by more the higher
-`afterHold` is. On the owner's recordings the default, `accela` at 0.65, trailed a turn of 5 to
-20 degrees a second by about 0.14 s and a faster one by about 0.09 s; at 0.5 those were
-0.125 s and 0.075 s. `one-euro` at 0.75 trails by as much and is smoother on a move (a slow
-turn about a fifth less rough, a fast one about two fifths), but a still head sways under it by
-about a tenth of a degree in yaw where under `accela` it swayed by a hundredth, and the view
-travels further after a stop before it rests.
+`afterHold` is. The default, `one-euro` at 0.25, is lighter than either setting below: it
+trails a turn less and lets more of the camera's noise through. On the owner's recordings
+`accela` at 0.65 trailed a turn of 5 to 20 degrees a second by about 0.14 s and a faster one by
+about 0.09 s. `one-euro` at 0.75 trailed by as much and was smoother on a move, but a still
+head swayed under it by about a tenth of a degree in yaw where under `accela` it swayed by a
+hundredth.
 
 `accela` and `one-euro` run on the pose as read, not on `steady`'s output: they were tuned on
 it.
@@ -553,7 +553,8 @@ pixi run -e native cargo build --release --locked -p headshot-engine
 ```
 
 Ship it with ONNX Runtime's library beside it (`pixi run -e native native-onnxruntime` puts it
-in `packages/headshot/build/native`, built from source on Windows) and the three models from `models/`.
+in `packages/headshot/build/native`, built from source on Windows), the three models from `models/`
+and the `models/geocalib` folder as it is, licence included.
 
 ```c
 #include "headshot_engine.h"
@@ -583,10 +584,11 @@ headshot_session_free(session);      // and never unload the library after
 ```
 
 The header's opening comment gives the rules: one session per process, every struct starts
-with its `size`, strings are UTF-8. `config.camera_tilt = 1` measures the camera's tilt and
+with its `size`, strings are UTF-8. By default the session measures the camera's tilt and
 levels the centre by it, as [the native tracker does](#the-cameras-tilt). It needs `models/geocalib`
-copied into `models_dir` as it is, licence included, and `HEADSHOT_EVENT_CENTRE_LEVELLED` says when to keep the centre again. `engines/unity/com.itsloopyo.headshot/Runtime/Native.cs` is
-the whole API from C#.
+copied into `models_dir` as it is, licence included. `HEADSHOT_EVENT_CENTRE_LEVELLED` says when to
+keep the centre again, and `config.camera_tilt = HEADSHOT_CAMERA_TILT_OFF` turns it off.
+`engines/unity/com.itsloopyo.headshot/Runtime/Native.cs` is the whole API from C#.
 
 ## In a native app (Rust)
 
@@ -685,14 +687,16 @@ centre.request(HeadshotCentre.Reason.MANUAL) // timed from the next frame
 A turn about gravity reads as yaw however the phone or the head was tipped at the centre, and
 tipping the phone (back, forward or in the screen's plane) past 5 degrees for 1.5 s, or swinging
 it past 15 degrees, asks for a recenter once it settles; turning it does not.
-`HeadshotSmoother` runs Accela or One-Euro on another tracker's poses, and
+`HeadshotSmoother` runs Accela or One-Euro on another tracker's poses (`DEFAULT_ENGINE` at
+`DEFAULT_KNOB` until set; `paramsFor(knob)` gives the runtime's parameters for a knob), and
 `HeadshotCamera.chooseFormat` picks the camera format by the same rule as the other hosts.
 
 Without `HeadshotCentre`, the centre is the app's own. The models are read
 from files, so copy them out of your assets first. `captureNs` is on `CLOCK_BOOTTIME`
 (`SystemClock.elapsedRealtimeNanos`). `restart()` is for frames that turn another way at the
 same size, and `setPoseReads` takes `"four"` (the default), `"spread"` (six reads a frame),
-`"all"` (19) or `"one"`. Ship the crate licences from `android/build/licenses` with the library.
+`"all"` (19) or `"one"`. `HeadshotTracker.DEFAULT_FOV_DEG` is the field of view to open with
+until the camera's own is known. Ship the crate licences from `android/build/licenses` with the library.
 
 `"one"` reads the narrow crop alone, for a phone that cannot read four inside the camera's frame
 time. With no windows to compare it loses the check that turns away a crop whose windows
@@ -708,6 +712,18 @@ runs the ARSession and needs `HeadshotFFI.xcframework`, built on a Mac by `pixi 
 native`. Both land in `dist/ios`: add the Swift file to your app's sources, link the
 xcframework and register the plugin. `swift/HeadshotARKit` is a Swift package over the same
 library, and `crates/headshot-ffi/include/headshot.h` is its C API.
+
+The head's turns are read about gravity, so a turn in front of a tipped device reads as yaw.
+`HeadTracker` needs nothing for it: ARKit's world is levelled by gravity. The plugin gives the
+hand-held centre gravity's up each frame from ARKit's view matrix; headphones' turn there is
+levelled by the up when they were lined up with the face. An app that hands
+`headshot_arkit_step` poses in the camera's own frame gives the device's up in that frame with
+`headshot_arkit_set_camera_up`, from its gravity sensor.
+
+An app that sets ARKit's smoothing takes its start from the runtime:
+`headshot_arkit_default_engine()`, `headshot_arkit_default_knob()`, and
+`headshot_arkit_filters_for(knob, vision, &filters)` for each filter's numbers at a knob (`vision`
+for Apple Vision's poses on a device with no TrueDepth camera).
 
 ## How it works
 

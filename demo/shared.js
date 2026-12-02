@@ -6,7 +6,7 @@
 // is opened from another's menu with it on, so the new one starts where that one left off. A
 // browser with no storage, or none for this page, keeps each for as long as the page lasts.
 
-import { DEFAULT_SMOOTHING } from '../dist/index.js';
+import { DEFAULT_FOV_DEG, DEFAULT_POSE_READS, DEFAULT_SMOOTHING } from '../dist/index.js';
 
 function read(store, key) {
   try {
@@ -78,7 +78,7 @@ const POSE_READS_KEY = 'headshot-demo-pose-reads';
 export function poseReadsControl(changed) {
   const pick = document.getElementById('pose-reads');
   const kept = read(local, POSE_READS_KEY);
-  if (kept === 'four' || kept === 'spread' || kept === 'all') pick.value = kept;
+  pick.value = kept === 'four' || kept === 'spread' || kept === 'all' ? kept : DEFAULT_POSE_READS;
   pick.addEventListener('change', () => {
     write(local, POSE_READS_KEY, pick.value);
     changed(pick.value);
@@ -86,10 +86,10 @@ export function poseReadsControl(changed) {
   return () => pick.value;
 }
 
-// The camera's diagonal field of view in degrees, as the tracker takes it: the package's 56
+// The camera's diagonal field of view in degrees, as the tracker takes it: the package's default
 // until a window demo's menu sets another.
 const FOV_KEY = 'headshot-demo-fov';
-export const cameraFov = () => remembered(FOV_KEY, 56);
+export const cameraFov = () => remembered(FOV_KEY, DEFAULT_FOV_DEG);
 export const keepCameraFov = (fovDeg) => remember(FOV_KEY, fovDeg);
 
 // The centre the tracker last gave, with the camera and field of view it is for: only a start

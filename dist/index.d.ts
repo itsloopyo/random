@@ -6,7 +6,7 @@ export type { Freshness } from './fresh.js';
 export type { Backend, Box, Camera, CameraTilt, CameraTiltFailed, CameraTiltMeasuring, CameraTiltReport, DeviceTilt, CpuSimd, HeadPose, PoseNet, PoseReads, Smoothing, TrackerStatus } from './types.js';
 export type { NativeHost } from './native.js';
 export { arkitHost } from './arkit.js';
-export { CentreRefusedError } from './checks.js';
+export { CentreRefusedError, DEFAULT_POSE_READS } from './checks.js';
 export { listCameras } from './camera.js';
 export interface PrepareOptions {
     /**
@@ -49,9 +49,11 @@ export interface PrepareOptions {
      */
     poseReads?: PoseReads;
 }
-/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.5, with "accela"
- *  after it at an afterHold of 0.65. */
+/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.2, with "one-euro"
+ *  after it at an afterHold of 0.25. */
 export declare const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>>;
+/** The camera's diagonal field of view in degrees a tracker takes unless it is given one: opentrack's default. */
+export declare const DEFAULT_FOV_DEG = 56;
 export interface StartOptions {
     /** Called after each frame the tracker reads, with the pose, or null when it published none (no head tracked). Frames it lets go to keep its pace are not reported. */
     onPose: (pose: HeadPose | null) => void;
