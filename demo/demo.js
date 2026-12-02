@@ -351,7 +351,8 @@ let byFinger = false;
 addEventListener('pointerdown', (e) => (byFinger = e.pointerType === 'touch'), true);
 const keys = new Set();
 let firing = false;
-// The sights are up while the right button is held, or from one press of Sights to the next.
+// The sights are up from one press of the right button, or of Sights, to the next: a toggle, so a
+// trackpad can fire with the sights up.
 let sightsHeld = false;
 // The fingers turning the aim, each with where it last was, and the one walking, with where
 // it went down and how far it has pushed, -1 to 1 each way.
@@ -478,12 +479,11 @@ document.addEventListener('mousemove', (e) => {
 canvas.addEventListener('mousedown', (e) => {
   if (document.pointerLockElement !== canvas) return;
   if (e.button === 0) firing = true;
-  if (e.button === 2) sightsHeld = true;
+  if (e.button === 2) sightsHeld = !sightsHeld;
 });
 addEventListener('mouseup', (e) => {
   if (document.pointerLockElement !== canvas) return;
   if (e.button === 0) firing = false;
-  if (e.button === 2) sightsHeld = false;
 });
 
 function aimWith(e) {

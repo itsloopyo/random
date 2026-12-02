@@ -163,7 +163,7 @@ export function lessonText(lesson, touch, gunAway) {
     case 'sights':
       return touch
         ? 'At the hip the gun is still behind the wall. Press Sights, lean out and fire: the gun comes with you.'
-        : 'At the hip the gun is still behind the wall. Hold the right button, lean out and fire: the gun comes with you.';
+        : 'At the hip the gun is still behind the wall. Press the right button, lean out and fire: the gun comes with you.';
     case 'free':
       return touch ? 'That was the tutorial. Walk with your left thumb and knock the targets down.' : 'That was the tutorial. Walk with W A S D and knock the targets down.';
   }

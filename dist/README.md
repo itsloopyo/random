@@ -230,8 +230,10 @@ version or field of view makes the start reject with `CentreRefusedError`.
 
 ### The camera's tilt
 
-The tracker finds which way is up and levels the centre by it, so a head turning in front of a
-camera pitched down still reads as yaw. The levelled centre is given to `onCentre` again. It is
+The tracker finds which way is up and levels the centre by it, so a lean toward the screen reads
+as forward however the head was pitched at the centre. A head's turns are read in its own frame at
+the centre, so a turn reads as yaw however the camera (a laptop's lid leant back, a webcam looking
+down from a monitor) is pitched, with the tilt known or not. The levelled centre is given to `onCentre` again. It is
 kept as version 2, which versions of the tracker from before it refuse. `cameraTilt: false`
 turns this off.
 
@@ -308,7 +310,7 @@ and no libraries, where the look and the aim are two things: the mouse aims the 
 head turns the view one to one on top of that and leans it as far as 20 cm. The gun stays where
 the mouse put it while you look away, and a reticle marks where the round will land, so it
 crosses the screen as your head turns. W A S D walk, Space jumps, Shift sprints, C crouches, the left button fires,
-the right button held raises the sights, R reloads, Home recenters and Esc brings back the menu.
+the right button raises the sights and the next press lowers them, R reloads, Home recenters and Esc brings back the menu.
 Started with a finger, it plays with thumbs: one on the left of the picture walks, one on the
 right aims, and Fire, Jump and Sights are buttons. The demo tracks on the GPU on an iPhone or
 iPad and on the CPU elsewhere; `?backend=wasm`, `webgpu` or `auto` in the address picks another.
@@ -736,7 +738,8 @@ whose rotations are averaged). The landmark net checks the crop holds a face.
 A fourth net, [GeoCalib](https://github.com/cvg/GeoCalib)'s, reads which way is up and how
 wide the view is at every pixel of a whole frame. `crates/headshot/src/camera_tilt.rs` fits the
 camera's roll, pitch and focal length to that, as GeoCalib does, and the centre is levelled by
-the result: the head's turns are then measured about gravity, not the camera's axes. On 92 grey
+the result: leans are then measured level, not along the camera's axes. (The head's turns are
+read in its own frame at the centre, which needs no tilt.) On 92 grey
 frames from 23 iPhone sessions, each read as taken and again rolled 8 degrees and cropped, held
 to ARKit's gravity: pitch within 1.2 degrees at the median and 3.7 at the 90th percentile, the
 vertical field of view within 8% at the median.

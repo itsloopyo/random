@@ -107,7 +107,8 @@ export interface TrackerStatus {
 }
 /**
  * The camera's tilt against gravity and its field of view, measured from a few of its first frames. The centre is
- * levelled by it, so a head turning in front of a camera pitched down still reads as yaw. The spreads are relative,
+ * levelled by it, so a lean toward the screen reads as forward. (A head's turns are read in its own frame at the
+ * centre, so a turn reads as yaw however the camera is pitched, with the tilt known or not.) The spreads are relative,
  * for comparing one measurement with another, not calibrated errors.
  */
 export interface CameraTilt {
