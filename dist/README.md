@@ -178,7 +178,7 @@ own if you want one.
 ### Smoothing
 
 ```js
-tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.5, afterHold: 1.0, afterHoldFilter: 'one-euro' });
+tracker.setSmoothing({ filter: 'hold', amount: 1.0, holdMoves: 1.0, afterHold: 0.65, afterHoldFilter: 'accela' });
 ```
 
 Those are the defaults, exported as `DEFAULT_SMOOTHING`.
@@ -189,7 +189,7 @@ Those are the defaults, exported as `DEFAULT_SMOOTHING`.
 | `amount` | For `hold`, `accela` and `one-euro`: 0 lightest to 1 heaviest. `steady` has no amount. |
 | `holdMoves` | For `hold`: how firmly an axis the head isn't moving is held while another moves, 0 to 1. |
 | `afterHold` | For `hold`: the amount of a second filter run after it, 0 for none. |
-| `afterHoldFilter` | That filter: `'one-euro'` (the default) or `'accela'`. |
+| `afterHoldFilter` | That filter: `'accela'` (the default) or `'one-euro'`. |
 
 No filter runs twice. `off` is the pose as the tracker read it.
 
@@ -201,11 +201,11 @@ it followed a turn 7 to 10 ms behind the pose on the owner's recordings. It has 
 still head steady and follows a moving one without the lag a fixed filter adds to slow turns.
 
 The filter after it smooths a moving head, and the pose trails the head by more the higher
-`afterHold` is. The default is `one-euro` at 1 with `holdMoves` at 0.5. On the owner's
-recordings `accela` at 0.65 trailed a turn of 5 to 20 degrees a second by about 0.14 s and a
-faster one by about 0.09 s. `one-euro` at 0.75 trailed by as much and was smoother on a move, but a still
-head swayed under it by about a tenth of a degree in yaw where under `accela` it swayed by a
-hundredth.
+`afterHold` is. The default is `accela` at 0.65 with `holdMoves` at 1. On the owner's
+recordings, with `hold` at 0.5 and `holdMoves` at 0.5, `accela` at 0.65 trailed a turn of 5 to
+20 degrees a second by about 0.14 s and a faster one by about 0.09 s. `one-euro` at 0.75
+trailed by as much and was smoother on a move, but a still head swayed under it by about a
+tenth of a degree in yaw where under `accela` it swayed by a hundredth.
 
 `accela` and `one-euro` run on the pose as read, not on `steady`'s output: they were tuned on
 it.
@@ -723,8 +723,8 @@ levelled by the up when they were lined up with the face. An app that hands
 `headshot_arkit_step` poses in the camera's own frame gives the device's up in that frame with
 `headshot_arkit_set_camera_up`, from its gravity sensor.
 
-ARKit's poses are smoothed as the Headshot tracker's are, Hold then One Euro, with still told
-from moving by the pose's own speed. An app that sets the smoothing takes its start from the
+ARKit's poses are smoothed as the Headshot tracker's are, Hold then the filter after it, with
+still told from moving by the pose's own speed. An app that sets the smoothing takes its start from the
 runtime: `headshot_default_smoothing(&s)` gives every setting, `headshot_arkit_set_all_smoothing`
 sets them, and `headshot_arkit_filters_for(knob, vision, &filters)` gives Accela's and One Euro's
 numbers at a knob, for an app that runs one of them alone (`vision` for Apple Vision's poses on a

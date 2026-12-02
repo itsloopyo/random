@@ -49,8 +49,8 @@ export interface PrepareOptions {
      */
     poseReads?: PoseReads;
 }
-/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.5, with "one-euro"
- *  after it at an afterHold of 1. */
+/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 1, holdMoves 1, with "accela" after
+ *  it at an afterHold of 0.65. */
 export declare const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>>;
 /** The camera's diagonal field of view in degrees a tracker takes unless it is given one: opentrack's default. */
 export declare const DEFAULT_FOV_DEG = 56;
