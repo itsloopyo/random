@@ -12,10 +12,6 @@ import { cameraFov, cameraHandedOn, dropCentre, handCameraOn, keepCameraFov, kee
 
 const params = new URLSearchParams(location.search);
 export const stillScene = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// (iPadOS asks for desktop pages, so its Safari says Macintosh: a Mac has no touch screen.) The
-// tracker runs on the GPU here and on the CPU elsewhere, unless the address asks for another,
-// as in the yard.
-const appleHandheld = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const HOLD_STILL = 'Sit facing the middle of the screen and hold your head still for a moment to set the centre.';
 
 // How far the screen is across, and how far the viewer sits from it, kept for every visit. A
@@ -167,7 +163,7 @@ export function windowShell({ onView = () => {} } = {}) {
     let started;
     try {
       started = await startHeadTracker({
-        backend: params.get('backend') ?? (appleHandheld ? 'webgpu' : 'wasm'),
+        backend: params.get('backend') ?? 'wasm',
         cameraId: id || undefined,
         centre,
         fovDeg: fovAsked,

@@ -11,8 +11,8 @@ export { arkitHost } from './arkit.js';
 export { CentreRefusedError, DEFAULT_POSE_READS } from './checks.js';
 export { listCameras } from './camera.js';
 /** The smoothing a tracker runs unless it is given one: "hold" at an amount of 1, holdMoves 1, with "accela" after
- *  it at an afterHold of 0.65. */
-export const DEFAULT_SMOOTHING = Object.freeze({ filter: 'hold', amount: 1, holdMoves: 1, afterHold: 0.65, afterHoldFilter: 'accela' });
+ *  it at an afterHold of 0.75. */
+export const DEFAULT_SMOOTHING = Object.freeze({ filter: 'hold', amount: 1, holdMoves: 1, afterHold: 0.75, afterHoldFilter: 'accela' });
 /** The camera's diagonal field of view in degrees a tracker takes unless it is given one: opentrack's default. */
 export const DEFAULT_FOV_DEG = 56;
 /** The most pose reads a frame can take (the core's tracker::POSE_READS_PER_FRAME), which a pose worker takes one at a time: more workers would sit idle. */

@@ -21,10 +21,6 @@ const DEG = Math.PI / 180;
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const params = new URLSearchParams(location.search);
 const stillScene = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// (iPadOS asks for desktop pages, so its Safari says Macintosh: a Mac has no touch screen.) The
-// tracker runs on the GPU here, where the CPU path tracked slowly on an iPad, and on the CPU
-// elsewhere, unless the address asks for another.
-const appleHandheld = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 const canvas = document.getElementById('view');
 const state = document.getElementById('state');
@@ -271,7 +267,7 @@ startButton.onclick = async () => {
   let started;
   try {
     started = await startHeadTracker({
-      backend: params.get('backend') ?? (appleHandheld ? 'webgpu' : 'wasm'),
+      backend: params.get('backend') ?? 'wasm',
       cameraId: cameraId || undefined,
       centre,
       fovDeg,

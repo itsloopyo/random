@@ -178,7 +178,7 @@ own if you want one.
 ### Smoothing
 
 ```js
-tracker.setSmoothing({ filter: 'hold', amount: 1.0, holdMoves: 1.0, afterHold: 0.65, afterHoldFilter: 'accela' });
+tracker.setSmoothing({ filter: 'hold', amount: 1.0, holdMoves: 1.0, afterHold: 0.75, afterHoldFilter: 'accela' });
 ```
 
 Those are the defaults, exported as `DEFAULT_SMOOTHING`.
@@ -201,7 +201,7 @@ it followed a turn 7 to 10 ms behind the pose on the owner's recordings. It has 
 still head steady and follows a moving one without the lag a fixed filter adds to slow turns.
 
 The filter after it smooths a moving head, and the pose trails the head by more the higher
-`afterHold` is. The default is `accela` at 0.65 with `holdMoves` at 1. On the owner's
+`afterHold` is. The default is `accela` at 0.75 with `holdMoves` at 1. On the owner's
 recordings, with `hold` at 0.5 and `holdMoves` at 0.5, `accela` at 0.65 trailed a turn of 5 to
 20 degrees a second by about 0.14 s and a faster one by about 0.09 s. `one-euro` at 0.75
 trailed by as much and was smoother on a move, but a still head swayed under it by about a
@@ -311,8 +311,8 @@ the mouse put it while you look away, and a reticle marks where the round will l
 crosses the screen as your head turns. W A S D walk, Space jumps, Shift sprints, C crouches, the left button fires,
 the right button raises the sights and the next press lowers them, R reloads, Home recenters and Esc brings back the menu.
 Started with a finger, it plays with thumbs: one on the left of the picture walks, one on the
-right aims, and Fire, Jump and Sights are buttons. The demo tracks on the GPU on an iPhone or
-iPad and on the CPU elsewhere; `?backend=wasm`, `webgpu` or `auto` in the address picks another.
+right aims, and Fire, Jump and Sights are buttons. The demo tracks on the CPU; `?backend=webgpu`
+or `?backend=auto` in the address picks another backend.
 The menu sets the smoothing as `setSmoothing` takes it, starting from `DEFAULT_SMOOTHING`. It
 also sets the reads a frame, 4, 6 or 19, as `setPoseReads` takes them (`'four'`, `'spread'`,
 `'all'`), and they change on the running tracker. The browser keeps both for the next visit.
