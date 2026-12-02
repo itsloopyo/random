@@ -106,6 +106,42 @@ export interface TrackerStatus {
     latency_p50_ms: number;
     latency_p95_ms: number;
 }
+/**
+ * The camera's tilt against gravity and its field of view, measured from a few of its first frames. The centre is
+ * levelled by it, so a head turning in front of a camera pitched down still reads as yaw. The spreads are relative,
+ * for comparing one measurement with another, not calibrated errors.
+ */
+export interface CameraTilt {
+    rollDeg: number;
+    /** Positive when the camera looks up. */
+    pitchDeg: number;
+    /** The diagonal field of view it measured. The tracker does not take it up: `setFov` would, and the centre goes with it. */
+    fovDeg: number;
+    rollSdDeg: number;
+    pitchSdDeg: number;
+    logFocalSd: number;
+    /** In the browser: where the tilt net ran, "webgpu" or "cpu" (one thread). */
+    ranOn?: 'webgpu' | 'cpu';
+    /** In the browser: why the GPU did not run it, where an adapter was there but it ran on the CPU. */
+    gpuRefused?: string;
+}
+/** The camera's tilt from a phone's or tablet's own gravity sensor, in place of measuring it from the frames. */
+export interface DeviceTilt {
+    rollDeg: number;
+    /** Positive when the camera looks up. */
+    pitchDeg: number;
+    source: 'gravity';
+}
+/** The tilt is being worked out (a camera just started, or its frames turned an unknown way): the centre is not levelled meanwhile. */
+export interface CameraTiltMeasuring {
+    measuring: true;
+}
+/** Why the camera's tilt was not measured: tracking goes on with the centre unlevelled. */
+export interface CameraTiltFailed {
+    error: string;
+}
+/** What `onCameraTilt` is told. */
+export type CameraTiltReport = CameraTilt | DeviceTilt | CameraTiltMeasuring | CameraTiltFailed;
 export interface Camera {
     id: string;
     /** The camera's name. Browsers give names only once the page has been let use a camera. */

@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 itsloopyo
+// A phone's or tablet's gravity, as the page reads it, for the tracker to level by in place of
+// measuring the camera's tilt with the net. Only where the browser gives it: iOS asks the person
+// first (DeviceMotionEvent.requestPermission, from a tap), and this never asks; an app that has
+// asked gets it.
+import { handheld } from './checks.js';
+/** How long the page waits for a motion event before it takes the net instead. */
+const FIRST_MS = 1000;
+/** Gravity is the mean of this long's readings, which takes the hand's shake out. */
+const MEAN_MS = 1000;
+const LEAST_READINGS = 5;
+/**
+ * Reads gravity for the tracker. `decide` is called once: true when the device gives gravity (its
+ * readings follow through `reading`, a second's mean at a time, until `settled`), false when it
+ * does not and the net is to measure the tilt. `camera` is the camera being tracked: only a front
+ * camera ("user") is levelled by gravity, as the mapping is for a camera facing the person.
+ */
+export class GravityReader {
+    camera;
+    decide;
+    reading;
+    sum = [0, 0, 0];
+    count = 0;
+    from = 0;
+    timer = 0;
+    decided = false;
+    listening = false;
+    constructor(camera, decide, reading) {
+        this.camera = camera;
+        this.decide = decide;
+        this.reading = reading;
+    }
+    start() {
+        const front = this.camera?.getSettings().facingMode === 'user';
+        if (!front || !handheld() || typeof DeviceMotionEvent === 'undefined' || !screen.orientation)
+            return this.settle(false);
+        this.listen();
+        this.timer = window.setTimeout(() => this.settle(false), FIRST_MS);
+    }
+    /** The tracker levelled by a reading: no more are needed until the screen turns. */
+    settled() {
+        this.unlisten();
+    }
+    /** The tracker let its level go (its frames turned a way it was not told): gravity is read again. */
+    readAgain() {
+        if (this.decided)
+            this.listen();
+    }
+    stop() {
+        clearTimeout(this.timer);
+        this.unlisten();
+        screen.orientation?.removeEventListener('change', this.turned);
+    }
+    settle(byGravity) {
+        if (this.decided)
+            return;
+        this.decided = true;
+        clearTimeout(this.timer);
+        if (!byGravity)
+            this.unlisten();
+        else
+            screen.orientation.addEventListener('change', this.turned);
+        this.decide(byGravity);
+    }
+    listen() {
+        this.count = 0;
+        this.sum = [0, 0, 0];
+        if (this.listening)
+            return;
+        this.listening = true;
+        window.addEventListener('devicemotion', this.motion);
+    }
+    unlisten() {
+        if (!this.listening)
+            return;
+        this.listening = false;
+        window.removeEventListener('devicemotion', this.motion);
+    }
+    /** The screen turned: gravity is read again for it. */
+    turned = () => this.listen();
+    motion = (e) => {
+        const g = e.accelerationIncludingGravity;
+        if (g?.x == null || g.y == null || g.z == null)
+            return;
+        if (!this.decided)
+            this.settle(true);
+        const now = performance.now();
+        if (this.count === 0)
+            this.from = now;
+        this.sum[0] += g.x;
+        this.sum[1] += g.y;
+        this.sum[2] += g.z;
+        this.count++;
+        if (now - this.from >= MEAN_MS && this.count >= LEAST_READINGS) {
+            const [x, y, z] = this.sum.map((v) => v / this.count);
+            this.count = 0;
+            this.sum = [0, 0, 0];
+            this.reading(x, y, z, screen.orientation.angle);
+        }
+    };
+}

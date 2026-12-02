@@ -1,6 +1,6 @@
 import { type Freshness } from './fresh.js';
 import type { StartOptions } from './index.js';
-import type { HeadPose, TrackerStatus } from './types.js';
+import type { CameraTiltReport, HeadPose, TrackerStatus } from './types.js';
 /** What a tracker, in a worker or a native program, says after each frame. */
 export interface FrameReport {
     read: boolean;
@@ -28,10 +28,12 @@ export declare class PoseFeed {
     private ended;
     /** Recenters asked for and not yet answered. */
     private centring;
-    constructor(options: Pick<StartOptions, 'onPose' | 'onCentre'>);
+    constructor(options: Pick<StartOptions, 'onPose' | 'onCentre' | 'onCameraTilt'>);
     get stopped(): boolean;
     /** A frame's report. `age` puts the pose's capture on the page's clock and gives its age, in milliseconds. */
     frame(m: FrameReport, age: (pose: HeadPose) => number): void;
+    /** What the tracker says of the camera's tilt, passed on until the tracker is stopped. */
+    cameraTilt(report: CameraTiltReport): void;
     /** A recenter, which `ask` sends to the tracker: resolves to whether a centre was taken. */
     recenter(ask: () => void): Promise<boolean>;
     /** Poses on a new scale, at a new field of view: the centre goes with it, so a pose from it let go leaves nothing to mark. */

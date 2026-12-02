@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
 import { openCamera, stopStream } from './camera.js';
-import { CentreRefusedError, checkFov, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS } from './checks.js';
+import { CentreRefusedError, checkFov, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS, handheld } from './checks.js';
 import { PoseFeed } from './feed.js';
 import { CameraFrames } from './frames.js';
+import { GravityReader } from './gravity.js';
 import { NativeTakenOver, prepareNative } from './native.js';
 export { STALE_MS } from './fresh.js';
 export { arkitHost } from './arkit.js';
@@ -103,7 +104,7 @@ async function prepare(options) {
         };
         for (const w of workers)
             w.onerror = (e) => fail(workerFailed(workers, w, e));
-        const init = { type: 'init', lane, pose: ports, backend, fovDeg: options.fovDeg, smoothing: options.smoothing, poseReads: options.poseReads };
+        const init = { type: 'init', lane, pose: ports, backend, tiltOnCpu: options.backend === 'wasm', fovDeg: options.fovDeg, smoothing: options.smoothing, poseReads: options.poseReads };
         trackerWorker.postMessage(init, [lane, ...ports]);
     });
     if (ready.gpuRefused)
@@ -129,12 +130,8 @@ async function prepare(options) {
  * on its CPU, where an iPhone's CPU (no relaxed SIMD in Safari) read slowly and its GPU tracked well.
  */
 async function autoBackend() {
-    const ua = navigator.userAgent;
-    const uaData = navigator.userAgentData;
-    // (iPadOS asks for desktop pages, so it says Macintosh: a Mac has no touch screen.)
-    const handheld = uaData?.mobile === true || /Android|iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
     const gpu = navigator.gpu;
-    if (!handheld || !gpu)
+    if (!handheld() || !gpu)
         return 'wasm';
     return (await gpu.requestAdapter()) ? 'timed' : 'wasm';
 }
@@ -258,7 +255,10 @@ class Prepared {
         const feed = new PoseFeed(options);
         let poseReads = this.poseReads;
         const frames = new CameraFrames(video, send, (e) => fail(e), () => feed.stopped);
+        const camera = video.srcObject instanceof MediaStream ? video.srcObject.getVideoTracks()[0] : undefined;
+        const gravity = new GravityReader(camera, (byGravity) => send({ type: 'camera-tilt', measure: true, byGravity }), (x, y, z, screenAngle) => send({ type: 'gravity', x, y, z, screenAngle }));
         const stop = () => feed.stop(() => {
+            gravity.stop();
             frames.halt();
             this.end();
             frames.release();
@@ -303,6 +303,13 @@ class Prepared {
                 else if (m.type === 'source-refused') {
                     frames.refused();
                 }
+                else if (m.type === 'camera-tilt') {
+                    if ('source' in m.measured)
+                        gravity.settled();
+                    else if ('measuring' in m.measured)
+                        gravity.readAgain();
+                    feed.cameraTilt(m.measured);
+                }
                 else {
                     fail(new Error(m.type === 'error' ? `headshot: ${m.message}` : `headshot: the tracker worker sent ${m.type} once started`));
                 }
@@ -324,6 +331,10 @@ class Prepared {
         }
         try {
             frames.start();
+            if (options.cameraTilt === false)
+                send({ type: 'camera-tilt', measure: false, byGravity: false });
+            else
+                gravity.start();
         }
         catch (e) {
             stop();

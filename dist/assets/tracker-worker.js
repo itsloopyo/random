@@ -10,6 +10,7 @@
 import init, { HeadTracker, poseReadsPerFrame } from './headshot_wasm.js';
 import { describe, ort, sessionOptions } from './onnx.js';
 import { CROP, CROP_FLOATS, POSE_READ_FLOATS } from './protocol.js';
+import { TiltWatch } from './tilt.js';
 const post = (m) => self.postMessage(m);
 const model = (name) => new URL(`./models/${name}`, import.meta.url).href;
 /** A worker's nets, asked over a port. */
@@ -131,6 +132,8 @@ const MOST_HZ = 60;
 /** The tracker is behind under this share of the rate it can read the camera at, and has caught up over the second. */
 const BEHIND_UNDER = 0.85;
 const CAUGHT_UP_OVER = 0.95;
+/** The camera's tilt, from the first frame read (the tracker is made by then). */
+let tilt;
 const applySmoothing = (s) => tracker.setSmoothing(s.filter, s.amount, s.holdMoves, s.afterHold, s.afterHoldFilter);
 async function start(m) {
     const onCpu = m.backend !== 'webgpu';
@@ -246,6 +249,7 @@ async function start(m) {
         applySmoothing(m.smoothing);
     if (m.poseReads)
         tracker.setPoseReads(m.poseReads);
+    tilt = new TiltWatch(tracker, () => new Worker(new URL('./tilt-worker.js', import.meta.url), { type: 'module', name: 'headshot-tilt' }), (measured) => post({ type: 'camera-tilt', measured }), m.tiltOnCpu);
     post({ type: 'ready', backend, simd, timings, gpuRefused });
 }
 /** The status with the camera's rate beside the tracker's, and whether the tracker is behind it. */
@@ -273,7 +277,10 @@ async function readFrame(frame, captureMs) {
         turnChanged = false;
         tracker.restart();
     }
-    const { read, pose, centre, kept } = await tracker.process(grey.luma, grey.width, grey.height, captureMs);
+    tilt.beforeFrame(turn, grey.width, grey.height);
+    const said = await tracker.process(grey.luma, grey.width, grey.height, captureMs);
+    const { read, pose, centre, kept } = said;
+    tilt.afterFrame(said.measureTilt, pose !== null, grey);
     // Sent back as a time since the epoch, for the page to put on its own clock.
     if (pose)
         pose.captureMs += performance.timeOrigin;
@@ -359,6 +366,10 @@ self.onmessage = async (e) => {
                 return applySmoothing(m.smoothing);
             case 'pose-reads':
                 return tracker.setPoseReads(m.reads);
+            case 'camera-tilt':
+                return tilt.configure(m.measure, m.byGravity);
+            case 'gravity':
+                return tilt.gravity(m.x, m.y, m.z, m.screenAngle, turn);
         }
     }
     catch (err) {

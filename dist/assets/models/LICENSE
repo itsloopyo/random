@@ -23,7 +23,9 @@ TERMS
 "The models" are the model files published with this licence in the
 models folder of https://github.com/itsloopyo/headshot-runtime, and every
 copy, conversion and modified or derivative version of them, whatever its
-format, precision, batch size or file name. The Headshot Runtime source
+format, precision, batch size or file name. The files in the geocalib
+folder inside the models folder are not the models: they are GeoCalib's,
+under the licence in that folder. The Headshot Runtime source
 code is licensed separately, under the MIT licence. By using, copying,
 modifying or distributing the models you accept these terms. If you do
 not accept them, you have no permission to do any of that.

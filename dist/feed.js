@@ -62,6 +62,11 @@ export class PoseFeed {
             this.options.onPose(m.pose);
         }
     }
+    /** What the tracker says of the camera's tilt, passed on until the tracker is stopped. */
+    cameraTilt(report) {
+        if (!this.ended)
+            this.options.onCameraTilt?.(report);
+    }
     /** A recenter, which `ask` sends to the tracker: resolves to whether a centre was taken. */
     recenter(ask) {
         return new Promise((resolve, reject) => {

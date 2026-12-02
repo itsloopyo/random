@@ -94,7 +94,7 @@ pixi run package
 ```
 
 This writes `packages/headshot/dist`. `index.js` and its types are what your page imports.
-`assets/` (about 50 MB) holds the tracker's workers, its WebAssembly, ONNX Runtime Web and the
+`assets/` (about 80 MB) holds the tracker's workers, its WebAssembly, ONNX Runtime Web and the
 models. Ship `dist` with your app as one folder. The tracker loads `assets/` from beside
 `index.js`, from your own app's files: nothing is downloaded from the internet. If a bundler
 moves `index.js` away from `assets/`, pass the folder's address as `assetsUrl`. It has to be on
@@ -139,6 +139,7 @@ both are ready.
 | `video` | A playing `<video>` of the camera. Unset, the tracker opens a camera itself and closes it at `stop()`. |
 | `cameraId` | Which camera to open, an id from `listCameras()`. Unset, the default camera. |
 | `onCentre`, `centre` | See [The centre](#the-centre). |
+| `cameraTilt`, `onCameraTilt` | See [The camera's tilt](#the-cameras-tilt). |
 
 The tracker:
 
@@ -226,6 +227,47 @@ const tracker = await startHeadTracker({
 
 A centre is only valid for the same camera at the same field of view. One from another tracker
 version or field of view makes the start reject with `CentreRefusedError`.
+
+### The camera's tilt
+
+The tracker finds which way is up and levels the centre by it, so a head turning in front of a
+camera pitched down still reads as yaw. The levelled centre is given to `onCentre` again. It is
+kept as version 2, which versions of the tracker from before it refuse. `cameraTilt: false`
+turns this off.
+
+`onCameraTilt` is called with `{ measuring: true }` when the tilt starts being worked out (the
+centre is not levelled meanwhile), then with what was found:
+
+- from the frames: `rollDeg`, `pitchDeg` (positive when the camera looks up), `fovDeg` (the
+  diagonal field of view it measured, which the tracker does not take up) and their spreads
+  `rollSdDeg`, `pitchSdDeg` and `logFocalSd`. In the browser also `ranOn`, `"webgpu"` or
+  `"cpu"`, and `gpuRefused` when there was a GPU and it was not used, with why.
+- from a phone's or tablet's gravity: `rollDeg`, `pitchDeg` and `source: "gravity"`.
+- `{ error }` if it could not be found. Tracking goes on unlevelled.
+
+In a phone's or tablet's browser, with the front camera, the tracker levels by the device's
+gravity (`devicemotion`) when the page gets motion events within a second of the start, and
+reads it again when the screen turns. iOS sends them only once the page has asked with
+`DeviceMotionEvent.requestPermission()` from a tap; the package never asks, so ask before the
+start if you want it. The mapping from the device's axes to the camera's is derived from the
+W3C spec and has not been checked on a device.
+
+Otherwise the tilt net (`assets/models/geocalib`, 31 MB, under its own CC BY 4.0 licence beside
+it) is fetched once the first pose is out, runs in a worker of its own on one frame a second
+until it has three, and is then let go. It runs on the GPU where the browser has WebGPU and a
+read there after the first takes under 3 s, unless the app chose `backend: 'wasm'`, and
+otherwise on one CPU thread. On a desktop:
+
+| | GPU (WebGPU) | CPU, one thread |
+|---|---|---|
+| a read | 1.5 s the first, about 0.1 s after | 6 to 8 s each |
+| start to `onCameraTilt` | about 10 s | about 30 s |
+
+On the CPU the worker uses up to 512 MB of WebAssembly memory, the package's cap; a Node run of
+the net held about 800 MB in all. Tracking goes on meanwhile, sharing the CPU. Whether a
+phone's GPU runs the net has not been checked. When the frames turn with the screen, the
+measured tilt is turned with them; frames that turn a way the tracker is not told (the other
+way about, unsaid) are measured again. ARKit does not measure it.
 
 ### Loading ahead of time
 
@@ -422,9 +464,14 @@ Things to know:
   `NSCameraUsageDescription`. Hardened-runtime signing has not been tried.
 - `HEADSHOT_COREML` in the app's environment picks where the nets run on a Mac: `ane` (the
   default), `gpu`, `all`, `cpu` or `off` (ONNX Runtime's CPU).
+- `HEADSHOT_CAMERA_TILT=off` in the app's environment turns off measuring the camera's tilt
+  ([The camera's tilt](#the-cameras-tilt)); so does `cameraTilt: false` at the start.
 - On macOS, `pixi run vision` builds `headshot-vision`, which reads the head with Apple's Vision
   framework instead of the Headshot nets. Start it with `serveHeadTracker({ ..., tracker:
-  'vision' })`.
+  'vision' })`. It measures the camera's tilt with the same `camera-tilt` line and
+  `HEADSHOT_CAMERA_TILT`, and writes `camera-tilt-measuring` when it starts, on the Core ML nets `pixi run -e native native-coreml` writes into
+  `darwin-arm64/geocalib`. Those take 16:9 and 4:3 frames on macOS 13 or later; for any other
+  frame, Mac or system the `camera-tilt` line has an `error` and the centre is not levelled.
 
 ### Without Electron
 
@@ -432,11 +479,21 @@ Things to know:
 `native` of four functions (`NativeHost` in the types).
 
 Or run `headshot-tracker` yourself. It takes lines of JSON on stdin (`start`, `recenter`,
-`fov`, `smoothing`, `pose-reads`, `centre`, `cameras`, `stop`) and writes lines of JSON on stdout (`ready`,
+`fov`, `smoothing`, `pose-reads`, `centre`, `cameras`, `camera-tilt`, `stop`) and writes lines of JSON on stdout (`ready`,
 `started`, `start-failed`, a `frame` for each camera frame the tracker reads and for one at
 which a recenter was answered (a frame let go as too late while fresher ones come, or skipped
 by the tracker's pace, has none), `centre-set`, `centre-refused`,
-`cameras`, `ended`, `error`). `crates/headshot-native/src/main.rs` defines them.
+`cameras`, `ended`, `error`, `camera-tilt-measuring`, `camera-tilt`). `crates/headshot-native/src/main.rs` defines them.
+`camera-tilt-measuring` comes when the camera opens and its tilt starts being measured, and
+`camera-tilt` once it is measured, a few seconds after: `rollDeg`,
+`pitchDeg` (positive when the camera looks up), `fovDeg` (the diagonal field of view it
+measured, which the tracker does not take up: send `fov` to use it, though the centre goes with
+it) and each one's spread, `rollSdDeg`, `pitchSdDeg`, `logFocalSd`. If it can't be measured the
+line has only `error`, and tracking goes on with the centre unlevelled. A `ready` line with
+`"cameraTilt":true` says the tilt will be measured; `{"type":"camera-tilt","measure":false}`
+turns it off (and ends a measuring under way) until `{"type":"camera-tilt","measure":true}`,
+which has it measured from the next `start`. A tracker whose `ready` line has no `cameraTilt`
+predates the command and is sent none, so `cameraTilt: false` does not reach it.
 `{"type":"pose-reads","reads":"all"}` sets how many times a frame the pose net reads the head,
 from the next frame read: `"one"`, `"four"` (what it reads until told), `"spread"` or `"all"`. Any
 other name is answered with an `error` line, as any line that is no command is. It exits when stdin closes. `headshot-tracker cameras` lists cameras;
@@ -459,6 +516,13 @@ into the game's own process, and behave the same way:
 - Every failure is a status or a log line, never a crash: a platform the plugin has no library
   for, no camera, a camera denied or in use. While an XR headset drives the view, the tracker
   does nothing.
+- The camera is the game's to offer the player: each lists the cameras, and opens the one picked
+  by id. With none picked, on Windows it takes the first camera that gives a picture within 3 s,
+  a virtual one such as NDI's only when there is no real camera; elsewhere the system's default.
+- It works with any OpenTrack compatible tracker: while tracking is on it listens on UDP port 4242,
+  and from a sender's first packet follows it in place of the webcam, which it closes. One second
+  after the last packet the webcam opens again. A sender on this machine is only eased between
+  frames; one on another machine gets cameraunlock-core's remote smoothing.
 
 Each release's engine packages are published on https://github.com/itsloopyo/rt-testing, with
 a Claude Code plugin that installs them into a project, or upgrades them, and wires them up:
@@ -519,7 +583,9 @@ headshot_session_free(session);      // and never unload the library after
 ```
 
 The header's opening comment gives the rules: one session per process, every struct starts
-with its `size`, strings are UTF-8. `engines/unity/com.itsloopyo.headshot/Runtime/Native.cs` is
+with its `size`, strings are UTF-8. `config.camera_tilt = 1` measures the camera's tilt and
+levels the centre by it, as [the native tracker does](#the-cameras-tilt). It needs `models/geocalib`
+copied into `models_dir` as it is, licence included, and `HEADSHOT_EVENT_CENTRE_LEVELLED` says when to keep the centre again. `engines/unity/com.itsloopyo.headshot/Runtime/Native.cs` is
 the whole API from C#.
 
 ## In a native app (Rust)
@@ -597,7 +663,32 @@ when (val read = tracker.frame(luma, width, height, captureNs)) {
 tracker.close()
 ```
 
-Unlike the npm package, the Android library leaves the centre to the app. The models are read
+A phone stood before the player can take its centre from `HeadshotCentre`, which levels it by the
+phone's rotation sensor and takes the phone's own moves out of the pose:
+
+```kotlin
+val centre = HeadshotCentre()
+centre.sessionReset() // tracking started: the first frame is the centre, a recenter follows
+
+// For each tracked pose, on one thread:
+centre.setSensor(qw, qx, qy, qz, displayRotationDeg, headingTrusted = true) // SensorManager.getQuaternionFromVector
+// The display rotation this frame was captured at: for a front camera under CameraX, its
+// imageInfo.rotationDegrees less the camera's sensorRotationDegrees.
+val step = centre.step(read.pose, frameDisplayRotationDeg)
+if (step.taken != HeadshotCentre.Taken.No) tracker.restartSmoothing()
+val pose = tracker.smooth(step.pose)
+// centre.pending() is the recenter waiting on a still head: show a prompt while it is set.
+
+centre.request(HeadshotCentre.Reason.MANUAL) // timed from the next frame
+```
+
+A turn about gravity reads as yaw however the phone or the head was tipped at the centre, and
+tipping the phone (back, forward or in the screen's plane) past 5 degrees for 1.5 s, or swinging
+it past 15 degrees, asks for a recenter once it settles; turning it does not.
+`HeadshotSmoother` runs Accela or One-Euro on another tracker's poses, and
+`HeadshotCamera.chooseFormat` picks the camera format by the same rule as the other hosts.
+
+Without `HeadshotCentre`, the centre is the app's own. The models are read
 from files, so copy them out of your assets first. `captureNs` is on `CLOCK_BOOTTIME`
 (`SystemClock.elapsedRealtimeNanos`). `restart()` is for frames that turn another way at the
 same size, and `setPoseReads` takes `"four"` (the default), `"spread"` (six reads a frame),
@@ -624,6 +715,14 @@ Three nets. The localizer finds the head in the frame. The pose net reads positi
 rotation from a 129x129 crop of it, four times a frame (once narrow, and through three windows
 whose rotations are averaged). The landmark net checks the crop holds a face.
 
+A fourth net, [GeoCalib](https://github.com/cvg/GeoCalib)'s, reads which way is up and how
+wide the view is at every pixel of a whole frame. `crates/headshot/src/camera_tilt.rs` fits the
+camera's roll, pitch and focal length to that, as GeoCalib does, and the centre is levelled by
+the result: the head's turns are then measured about gravity, not the camera's axes. On 92 grey
+frames from 23 iPhone sessions, each read as taken and again rolled 8 degrees and cropped, held
+to ARKit's gravity: pitch within 1.2 degrees at the median and 3.7 at the 90th percentile, the
+vertical field of view within 8% at the median.
+
 The tracker owns no threads, clock or inference runtime: it reaches the nets through async
 traits (`PoseNets`, `Landmarks`, `LocalizerNets`), so the same code runs natively and in the
 browser.
@@ -642,7 +741,7 @@ browser.
 | `crates/headshot-ffi`, `swift/HeadshotARKit` | The iOS C API and Swift package. |
 | `packages/headshot` | The npm package. |
 | `vision` | `headshot-vision`, the macOS Vision framework tracker. |
-| `models/` | The Headshot models. |
+| `models/` | The Headshot models, and in `models/geocalib` GeoCalib's (CC BY 4.0). |
 
 ## Building
 
@@ -732,6 +831,13 @@ The credit is the words "Head tracking by Headshot" and this repository's addres
 credits, about screen or notices, or in your documentation or download page if you have none
 of those. The licence text goes with every copy of the models: `models/LICENSE` beside them,
 or its text in your documentation or third-party notices.
+
+The camera tilt net, `models/geocalib/geocalib-pinhole-int8w.onnx`, is not one of the Headshot
+models. It is a changed copy of [GeoCalib](https://github.com/cvg/GeoCalib)'s weights by
+Alexander Veicht, Paul-Edouard Sarlin, Philipp Lindenberger and Marc Pollefeys, under CC BY 4.0:
+ship `models/geocalib/LICENSE` with it, which credits them. The Core ML programs made from it for
+`headshot-vision` ship with the same file beside them. `crates/headshot/src/camera_tilt.rs`
+reproduces parts of GeoCalib's Apache-2.0 code (see `THIRD-PARTY-NOTICES.md`).
 
 `models/LICENSE` is the wording that counts; this is only a summary. Contact:
 itsloopyo at outlook.com

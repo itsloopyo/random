@@ -2,6 +2,13 @@
 // Copyright (c) 2026 itsloopyo
 const FILTERS = ['off', 'accela', 'one-euro', 'steady', 'hold'];
 const AFTER_HOLD_FILTERS = ['one-euro', 'accela'];
+/** Whether the browser says it is a phone or tablet: an Android, iPhone or iPad user agent, or userAgentData.mobile. */
+export function handheld() {
+    const ua = navigator.userAgent;
+    const uaData = navigator.userAgentData;
+    // (iPadOS asks for desktop pages, so it says Macintosh: a Mac has no touch screen.)
+    return uaData?.mobile === true || /Android|iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
 export function checkFov(fovDeg) {
     if (!(Number.isFinite(fovDeg) && fovDeg > 0 && fovDeg < 180))
         throw new RangeError(`headshot: a field of view of ${fovDeg} degrees: it is between 0 and 180`);

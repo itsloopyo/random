@@ -82,6 +82,13 @@ export class PreparedNative {
     /** The headshot-native program, which says what reads its pose net, reads with pose-c4; ARKit and Vision read with no
      *  pose net of the package's. Known once the program is ready. */
     poseNet = null;
+    /** The program measures the camera's tilt (its ready line's `cameraTilt`), and takes a `camera-tilt` command saying
+     *  whether to; a program from before it says nothing of it, and is sent no such command. */
+    measuresTilt = false;
+    /** Where the program's camera-tilt lines go once started; until then they are kept, as they may come while a start
+     *  waits on its kept centre. */
+    tiltTo = null;
+    tiltHeard = [];
     /** The pose reads the program was last sent, if any. */
     readsSent = null;
     /** Ends a wait for a reply, when the tracker is disposed of meanwhile. */
@@ -100,6 +107,7 @@ export class PreparedNative {
     isReady(m) {
         this.ready = true;
         this.poseNet = m.poseNet === undefined ? null : 'pose-c4';
+        this.measuresTilt = m.cameraTilt === true;
     }
     /** The pose net's reads a frame: the program's own until it is sent others; null where it reads with no pose net. */
     get poseReads() {
@@ -148,6 +156,14 @@ export class PreparedNative {
         }
         catch {
             return void this.on({ type: 'error', message: `the native tracker wrote a line that is not JSON: ${line.slice(0, 200)}` });
+        }
+        if (m.type === 'camera-tilt' || m.type === 'camera-tilt-measuring') {
+            const report = m.type === 'camera-tilt-measuring' ? { measuring: true } : (({ type: _, ...r }) => r)(m);
+            if (this.tiltTo)
+                this.tiltTo(report);
+            else
+                this.tiltHeard.push(report);
+            return;
         }
         this.on(m);
     }
@@ -202,7 +218,10 @@ export class PreparedNative {
         /** Thrown for a camera that did not open, which leaves the tracker to be started again. */
         class CameraFailed extends Error {
         }
+        this.tiltHeard = [];
         try {
+            if (this.measuresTilt)
+                this.send({ type: 'camera-tilt', measure: options.cameraTilt !== false });
             this.send({ type: 'start', cameraId: options.cameraId ?? null });
             const started = await this.reply(START_MS, 'open the camera', (m) => {
                 if (m.type === 'start-failed')
@@ -239,6 +258,9 @@ export class PreparedNative {
         }
         this.state = 'running';
         const feed = new PoseFeed(options);
+        this.tiltTo = (report) => feed.cameraTilt(report);
+        for (const report of this.tiltHeard.splice(0))
+            feed.cameraTilt(report);
         const poseReads = () => this.poseReads;
         // From the program's clock to performance.now()'s. Both count the same seconds, so the true
         // difference does not change, and is the least seen between a message's writing and its

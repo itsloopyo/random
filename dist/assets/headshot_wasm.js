@@ -12,6 +12,53 @@ export class HeadTracker {
         wasm.__wbg_headtracker_free(ptr, 0);
     }
     /**
+     * The measuring failed: it ends, and the centre stays as it is.
+     */
+    cameraTiltFailed() {
+        wasm.headtracker_cameraTiltFailed(this.__wbg_ptr);
+    }
+    /**
+     * The measurement of the last frame `process` marked, as `measureCameraTilt` gave it, the
+     * frames then turned `turn_deg` clockwise (see `setTurn`): it is turned on with them to how
+     * they are turned now. Once there are enough, the centre is levelled by them taken together,
+     * which is returned (as a measurement is given) and the measuring ends; until then, null.
+     * The levelled centre is given out again as `kept` with the next pose.
+     * @param {any} read
+     * @param {number} turn_deg
+     * @returns {any}
+     */
+    cameraTiltMeasured(read, turn_deg) {
+        const ret = wasm.headtracker_cameraTiltMeasured(this.__wbg_ptr, read, turn_deg);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * Takes the centre as level again, with no measuring: for frames turned by an amount not
+     * known, until their up is known again.
+     */
+    clearCameraTilt() {
+        wasm.headtracker_clearCameraTilt(this.__wbg_ptr);
+    }
+    /**
+     * Levels the centre by a phone's or tablet's gravity, in place of measuring the tilt: its
+     * acceleration including gravity held still (DeviceMotionEvent's
+     * `accelerationIncludingGravity`, m/s²) and `screen.orientation.angle`, for frames from its
+     * front camera upright on the screen ([`camera_tilt::up_from_device_gravity`]). Returns
+     * `{ rollDeg, pitchDeg }`, or null for a reading too far from gravity's strength, which
+     * changes nothing. A measuring under way ends.
+     * @param {number} x
+     * @param {number} y
+     * @param {number} z
+     * @param {number} screen_angle_deg
+     * @returns {any}
+     */
+    levelByGravity(x, y, z, screen_angle_deg) {
+        const ret = wasm.headtracker_levelByGravity(this.__wbg_ptr, x, y, z, screen_angle_deg);
+        return ret;
+    }
+    /**
      * `fov_deg` is the camera's diagonal field of view; undefined takes opentrack's default.
      * @param {any} frame_nets
      * @param {any} lane_nets
@@ -32,9 +79,10 @@ export class HeadTracker {
      * `read` false for a frame the tracker let go (a repeat, or one ahead of its pace), `pose`
      * the smoothed pose when the frame published one, otherwise null, `centre`
      * "taken" when a centre was taken at this frame, "missed" when a recenter found no
-     * tracked frame in time, otherwise null, and `kept` the centre taken, as a string to give
-     * `setCentre` in a later session, otherwise null. The first pose published from a centre
-     * taken or given is marked `recentered`. One frame is taken at a time: a call made while
+     * tracked frame in time, otherwise null, `kept` the centre taken, as a string to give
+     * `setCentre` in a later session, otherwise null, and `measureTilt` true when this frame
+     * is to be measured for the camera's tilt (see `startCameraTilt`). The first pose
+     * published from a centre taken or given is marked `recentered`. One frame is taken at a time: a call made while
      * the last one is still being read rejects.
      * @param {Uint8Array} luma
      * @param {number} width
@@ -126,6 +174,27 @@ export class HeadTracker {
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
         }
+    }
+    /**
+     * How far clockwise the frames are turned before they are given to `process` (0 until
+     * told). The camera's up turns with them, so a centre levelled stays levelled.
+     * @param {number} clockwise_deg
+     */
+    setTurn(clockwise_deg) {
+        const ret = wasm.headtracker_setTurn(this.__wbg_ptr, clockwise_deg);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * Measures the camera's tilt anew, as for a camera just started: the centre goes back to
+     * the camera's own view of the head until it is measured, and from the next frame on
+     * `process` marks the frames to measure (`measureTilt`), each to be measured with
+     * `measureCameraTilt` and handed to `cameraTiltMeasured`. A measurement still out from
+     * before is not to be handed in.
+     */
+    startCameraTilt() {
+        wasm.headtracker_startCameraTilt(this.__wbg_ptr);
     }
     /**
      * The tracker's state after the last frame read, as JSON: the crop, the localizer's box,
@@ -229,6 +298,26 @@ export class PoseFilter {
 if (Symbol.dispose) PoseFilter.prototype[Symbol.dispose] = PoseFilter.prototype.free;
 
 /**
+ * Measures the camera on one grey frame (`width` x `height` bytes) with the page's tilt net. Resolves to
+ * `{ rollDeg, pitchDeg, fovDeg, rollSdDeg, pitchSdDeg, logFocalSd }`, as the native tracker's `camera-tilt` line
+ * gives them; rejects when the fit does not settle on a camera.
+ * @param {any} net
+ * @param {Uint8Array} luma
+ * @param {number} width
+ * @param {number} height
+ * @returns {Promise<any>}
+ */
+export function measureCameraTilt(net, luma, width, height) {
+    const ptr0 = passArray8ToWasm0(luma, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.measureCameraTilt(net, ptr0, len0, width, height);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * The pose net's reads in a tracked frame with the reads called `name`; unnamed, with those a tracker takes unless
  * told.
  * @param {string | null} [name]
@@ -265,6 +354,12 @@ function __wbg_get_imports() {
             const ret = arg0 === undefined;
             return ret;
         },
+        __wbg___wbindgen_number_get_2e0e7dee9f701a71: function(arg0, arg1) {
+            const obj = arg1;
+            const ret = typeof(obj) === 'number' ? obj : undefined;
+            getDataViewMemory0().setFloat64(arg0 + 8 * 1, isLikeNone(ret) ? 0 : ret, true);
+            getDataViewMemory0().setInt32(arg0 + 4 * 0, !isLikeNone(ret), true);
+        },
         __wbg___wbindgen_string_get_0380ccaa2f57f0d9: function(arg0, arg1) {
             const obj = arg1;
             const ret = typeof(obj) === 'string' ? obj : undefined;
@@ -286,6 +381,10 @@ function __wbg_get_imports() {
         __wbg_error_4682c32dbcdfd2b6: function(arg0, arg1) {
             console.error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_get_31af05bd4842a84f: function() { return handleError(function (arg0, arg1) {
+            const ret = Reflect.get(arg0, arg1);
+            return ret;
+        }, arguments); },
         __wbg_instanceof_Error_80a725f81f2e102d: function(arg0) {
             let result;
             try {
@@ -405,6 +504,10 @@ function __wbg_get_imports() {
             const ret = arg0.then(arg1);
             return ret;
         },
+        __wbg_tiltFields_b978275df186541a: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            const ret = arg0.tiltFields(arg1, arg2 >>> 0, arg3 >>> 0);
+            return ret;
+        }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 14, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen__convert__closures_____invoke__h7deca4584a25b8dc);

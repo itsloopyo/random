@@ -144,12 +144,14 @@ export function windowShell({ onView = () => {} } = {}) {
   }
 
   let statusAt = 0;
+  let tilt = '';
+  const tiltSaid = (t) => ('measuring' in t ? 'levelling...' : 'error' in t ? 'camera tilt not measured' : `camera pitch ${t.pitchDeg.toFixed(1)}, roll ${t.rollDeg.toFixed(1)} deg${'source' in t ? ' (gravity)' : ''}`);
   function onPose() {
     const now = performance.now(), s = tracker?.status;
     if (!s || now - statusAt < 250) return;
     statusAt = now;
     const where = tracker.backend === 'wasm' ? `wasm, ${tracker.simd} SIMD, ${tracker.cpuWorkers} workers` : tracker.backend;
-    state.textContent = `${where} | ${s.tracking ? 'tracking' : 'no head in view'} | ${s.rate_hz.toFixed(0)} Hz | camera to pose ${s.latency_p50_ms.toFixed(0)} ms`;
+    state.textContent = `${where} | ${s.tracking ? 'tracking' : 'no head in view'} | ${s.rate_hz.toFixed(0)} Hz | camera to pose ${s.latency_p50_ms.toFixed(0)} ms${tilt}`;
   }
 
   // `toView`: on to the demo once it is up, or left at the menu.
@@ -161,6 +163,7 @@ export function windowShell({ onView = () => {} } = {}) {
     const mine = ++run, fovAsked = fovNow, centre = keptCentre(id, fovAsked);
     centred = centre !== undefined;
     unsay();
+    tilt = '';
     let started;
     try {
       started = await startHeadTracker({
@@ -176,6 +179,9 @@ export function windowShell({ onView = () => {} } = {}) {
           keepCentre(c, id, fovAsked);
           centred = true;
           if (saidUntil === Infinity) unsay();
+        },
+        onCameraTilt: (t) => {
+          if (mine === run) tilt = ` | ${tiltSaid(t)}`;
         },
         onError: (e) => {
           if (mine === run) failed(e);

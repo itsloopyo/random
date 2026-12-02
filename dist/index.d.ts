@@ -1,9 +1,9 @@
 import type { Freshness } from './fresh.js';
-import type { Backend, CpuSimd, HeadPose, PoseNet, PoseReads, Smoothing, TrackerStatus } from './types.js';
+import type { Backend, CameraTiltReport, CpuSimd, HeadPose, PoseNet, PoseReads, Smoothing, TrackerStatus } from './types.js';
 import { type NativeHost } from './native.js';
 export { STALE_MS } from './fresh.js';
 export type { Freshness } from './fresh.js';
-export type { Backend, Box, Camera, CpuSimd, HeadPose, PoseNet, PoseReads, Smoothing, TrackerStatus } from './types.js';
+export type { Backend, Box, Camera, CameraTilt, CameraTiltFailed, CameraTiltMeasuring, CameraTiltReport, DeviceTilt, CpuSimd, HeadPose, PoseNet, PoseReads, Smoothing, TrackerStatus } from './types.js';
 export type { NativeHost } from './native.js';
 export { arkitHost } from './arkit.js';
 export { CentreRefusedError } from './checks.js';
@@ -73,6 +73,19 @@ export interface StartOptions {
     video?: HTMLVideoElement;
     /** Which camera to open, as `listCameras()` gives it. Unset, the system's default camera. */
     cameraId?: string;
+    /**
+     * Whether the camera's tilt is found and the centre levelled by it (unset: it is). In a phone's or tablet's browser
+     * that gives the page the device's gravity, from that; otherwise measured from the camera's first frames by a net
+     * that loads in a worker of its own once the first pose is out. The native tracker measures it unless the app's
+     * environment has HEADSHOT_CAMERA_TILT=off, and so does the Vision tracker. ARKit does not.
+     */
+    cameraTilt?: boolean;
+    /**
+     * Called with `{ measuring: true }` when the tilt starts being worked out, then with what was found (`CameraTilt`
+     * from the net, `DeviceTilt` from gravity) or `{ error }`. Again when it is worked out anew: the frames turned a way
+     * not known, or the screen turned with gravity. The levelled centre goes to `onCentre` with the next pose.
+     */
+    onCameraTilt?: (tilt: CameraTiltReport) => void;
 }
 export interface HeadTrackerOptions extends PrepareOptions, StartOptions {
 }

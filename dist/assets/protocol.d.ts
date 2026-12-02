@@ -1,4 +1,4 @@
-import type { Backend, CpuSimd, HeadPose, PoseReads, Smoothing, TrackerStatus } from '../types.js';
+import type { Backend, CameraTilt, CameraTiltReport, CpuSimd, HeadPose, PoseReads, Smoothing, TrackerStatus } from '../types.js';
 /** The side of the crop the pose and landmark nets read (crates/headshot's preprocess::INPUT). */
 export declare const CROP = 129;
 export declare const CROP_FLOATS: number;
@@ -33,6 +33,29 @@ export type NetReply = {
     id: number;
     error: string;
 };
+/** Tracker worker to tilt worker: a grey frame to measure the camera's tilt on, how far its frames were turned, and
+ *  which measuring it is for. */
+export interface TiltRequest {
+    luma: Uint8Array;
+    width: number;
+    height: number;
+    turn: number;
+    generation: number;
+    /** The app chose the CPU (backend "wasm"): the net stays off the GPU. */
+    cpuOnly: boolean;
+}
+/** Tilt worker to tracker worker: the frame's measurement (crates/headshot-wasm's measureCameraTilt) with its request's
+ *  turn and generation and where the net ran, or why there is none. */
+export type TiltReply = {
+    tilt: CameraTilt;
+    turn: number;
+    generation: number;
+    ranOn: 'webgpu' | 'cpu';
+    gpuRefused: string | null;
+} | {
+    error: string;
+    generation: number;
+};
 /** A camera's MediaStreamTrack, sent to a worker: TypeScript's worker types have no MediaStreamTrack. */
 export interface CameraTrack {
     stop(): void;
@@ -46,6 +69,7 @@ export type ToTracker =
     lane: MessagePort;
     pose: MessagePort[];
     backend: 'wasm' | 'webgpu' | 'timed';
+    tiltOnCpu: boolean;
     fovDeg: number | undefined;
     smoothing: Smoothing | undefined;
     poseReads: PoseReads | undefined;
@@ -89,6 +113,20 @@ export type ToTracker =
  | {
     type: 'pose-reads';
     reads: PoseReads;
+}
+/** Whether to find the camera's tilt, and how: by the net, or by the device's gravity, which follows as `gravity`. Once a start. */
+ | {
+    type: 'camera-tilt';
+    measure: boolean;
+    byGravity: boolean;
+}
+/** The device's acceleration including gravity, held still, m/s² on its own axes, and the screen's angle then. */
+ | {
+    type: 'gravity';
+    x: number;
+    y: number;
+    z: number;
+    screenAngle: number;
 };
 /** Tracker worker to page. */
 export type FromTracker = 
@@ -121,6 +159,11 @@ export type FromTracker =
     kept: string | null;
     tracking: boolean;
     status: TrackerStatus | null;
+}
+/** The camera's tilt was measured and the centre levelled by it, or it could not be measured, and why. */
+ | {
+    type: 'camera-tilt';
+    measured: CameraTiltReport;
 }
 /** The camera's frames ended (the track stopped). */
  | {

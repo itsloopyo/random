@@ -183,13 +183,16 @@ function failed(e) {
 }
 
 let statusAt = 0;
+let tilt = '';
+/** The camera's tilt as the status line shows it, once measured. */
+const tiltSaid = (t) => ('measuring' in t ? 'levelling...' : 'error' in t ? 'camera tilt not measured' : `camera pitch ${t.pitchDeg.toFixed(1)}, roll ${t.rollDeg.toFixed(1)} deg${'source' in t ? ' (gravity)' : ''}`);
 function onPose() {
   const now = performance.now();
   const s = tracker?.status;
   if (!s || now - statusAt < 250) return;
   statusAt = now;
   const where = tracker.backend === 'wasm' ? `wasm, ${tracker.simd} SIMD, ${tracker.cpuWorkers} workers` : tracker.backend;
-  state.textContent = `${where} | ${s.tracking ? 'tracking' : 'no head in view'} | ${s.rate_hz.toFixed(0)} Hz, paced to ${s.pace_hz.toFixed(0)}, camera ${s.camera_hz === null ? '?' : s.camera_hz.toFixed(0)} | pose net ${s.pose_ms.toFixed(1)} ms | camera to pose ${s.latency_p50_ms.toFixed(0)} ms | frame ${s.frame_width}x${s.frame_height}, screen ${screen.orientation?.angle ?? '?'} deg`;
+  state.textContent = `${where} | ${s.tracking ? 'tracking' : 'no head in view'} | ${s.rate_hz.toFixed(0)} Hz, paced to ${s.pace_hz.toFixed(0)}, camera ${s.camera_hz === null ? '?' : s.camera_hz.toFixed(0)} | pose net ${s.pose_ms.toFixed(1)} ms | camera to pose ${s.latency_p50_ms.toFixed(0)} ms | frame ${s.frame_width}x${s.frame_height}, screen ${screen.orientation?.angle ?? '?'} deg${tilt}`;
 }
 
 startButton.onclick = async () => {
@@ -205,6 +208,7 @@ startButton.onclick = async () => {
   const centre = keptCentre(cameraId, fovDeg);
   centred = centre !== undefined;
   unsay();
+  tilt = '';
   let started;
   try {
     started = await startHeadTracker({
@@ -220,6 +224,7 @@ startButton.onclick = async () => {
         centred = true;
         if (hintUntil === Infinity) unsay();
       },
+      onCameraTilt: (t) => (tilt = ` | ${tiltSaid(t)}`),
       onError: failed,
     });
   } catch (e) {

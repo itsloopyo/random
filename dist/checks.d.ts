@@ -1,4 +1,6 @@
 import type { PoseReads, Smoothing } from './types.js';
+/** Whether the browser says it is a phone or tablet: an Android, iPhone or iPad user agent, or userAgentData.mobile. */
+export declare function handheld(): boolean;
 export declare function checkFov(fovDeg: number): void;
 /** The reads a tracker takes unless told (the core's PoseReads::default()). */
 export declare const DEFAULT_POSE_READS: PoseReads;

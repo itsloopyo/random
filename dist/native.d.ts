@@ -1,6 +1,6 @@
 import { type FrameReport } from './feed.js';
 import type { HeadTracker, PreparedHeadTracker, PrepareOptions, StartOptions } from './index.js';
-import type { Camera, PoseNet, PoseReads } from './types.js';
+import type { Camera, CameraTiltReport, PoseNet, PoseReads } from './types.js';
 /**
  * How a page reaches the native tracker: given to the page by the app that hosts it. In
  * Electron, `serveHeadTracker` (this package's `host/electron-main.js`) is the app's end of it,
@@ -17,7 +17,7 @@ export interface NativeHost {
     send(line: string): void;
     /** Ends the tracker, which lets its camera go. */
     close(): void;
-    /** The cameras the native tracker can open, the system's default first; null where the app has no native tracker for this machine. */
+    /** The cameras the native tracker can open, in the order it tries them when none is named (on Windows, real cameras ahead of virtual ones such as NDI's); null where the app has no native tracker for this machine. */
     cameras(): Promise<Camera[] | null>;
 }
 /** What the native tracker writes, a line of JSON each; `exited` is the host's, when the program ends by itself. */
@@ -33,6 +33,7 @@ type FromNative =
     localizer?: string;
     landmarkNet?: string;
     laneLandmarkNet?: string;
+    cameraTilt?: boolean;
 } | {
     type: 'started';
     camera: Camera;
@@ -60,6 +61,14 @@ type FromNative =
  | {
     type: 'ended';
     message: string;
+}
+/** The camera's tilt measured and the centre levelled by it, or why it could not be. */
+ | ({
+    type: 'camera-tilt';
+} & CameraTiltReport)
+/** The camera's tilt is being measured. */
+ | {
+    type: 'camera-tilt-measuring';
 } | {
     type: 'error';
     message: string;
@@ -87,6 +96,13 @@ export declare class PreparedNative implements PreparedHeadTracker {
     /** The headshot-native program, which says what reads its pose net, reads with pose-c4; ARKit and Vision read with no
      *  pose net of the package's. Known once the program is ready. */
     poseNet: PoseNet | null;
+    /** The program measures the camera's tilt (its ready line's `cameraTilt`), and takes a `camera-tilt` command saying
+     *  whether to; a program from before it says nothing of it, and is sent no such command. */
+    private measuresTilt;
+    /** Where the program's camera-tilt lines go once started; until then they are kept, as they may come while a start
+     *  waits on its kept centre. */
+    private tiltTo;
+    private tiltHeard;
     /** The pose reads the program was last sent, if any. */
     private readsSent;
     /** Ends a wait for a reply, when the tracker is disposed of meanwhile. */
