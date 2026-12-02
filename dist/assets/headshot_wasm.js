@@ -158,7 +158,7 @@ export class HeadTracker {
      * The smoothing filter ("off", "accela", "one-euro", "steady" or "hold"), how heavily it
      * smooths, 0 lightest to 1 heaviest (steady has no amount), and for "hold" how firmly it holds an axis the head is not
      * moving while it moves another, 0 to 1, and the amount of the filter run after it, 0 for
-     * none; that filter is "accela" (unnamed) or "one-euro".
+     * none; that filter is "one-euro" (unnamed) or "accela".
      * @param {string} filter
      * @param {number} amount
      * @param {number} hold_moves
@@ -226,8 +226,7 @@ if (Symbol.dispose) HeadTracker.prototype[Symbol.dispose] = HeadTracker.prototyp
 
 /**
  * The tracker's smoothing for poses read and centred elsewhere: ARKit's, in an iOS app
- * (src/arkit.ts). Hold tells still from moving by the picture, which ARKit does not give, so
- * here it is told by the pose's own speed ([`headshot::hold::Signals::from_pose_speed`]).
+ * (src/arkit.ts), as [`headshot::output::PoseFilter`] gives it.
  */
 export class PoseFilter {
     __destroy_into_raw() {
@@ -259,8 +258,7 @@ export class PoseFilter {
         return v1;
     }
     /**
-     * [`WEBCAM_SMOOTHING`], on Hold whatever its engine (these poses come with no picture for Steady), with
-     * [`POSE_FILTER_AFTER_HOLD`] after it.
+     * [`WEBCAM_SMOOTHING`], as for the Headshot tracker.
      */
     constructor() {
         const ret = wasm.posefilter_new();
@@ -276,8 +274,7 @@ export class PoseFilter {
     }
     /**
      * As [`HeadTracker::set_smoothing`], but for "steady" (Steady reads the Headshot tracker's
-     * picture, which a pose from elsewhere does not come with), and with no filter after Hold
-     * named it is [`POSE_FILTER_AFTER_HOLD`]'s.
+     * picture, which a pose from elsewhere does not come with).
      * @param {string} filter
      * @param {number} amount
      * @param {number} hold_moves

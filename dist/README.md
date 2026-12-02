@@ -720,10 +720,12 @@ levelled by the up when they were lined up with the face. An app that hands
 `headshot_arkit_step` poses in the camera's own frame gives the device's up in that frame with
 `headshot_arkit_set_camera_up`, from its gravity sensor.
 
-An app that sets ARKit's smoothing takes its start from the runtime:
-`headshot_arkit_default_engine()`, `headshot_arkit_default_knob()`, and
-`headshot_arkit_filters_for(knob, vision, &filters)` for each filter's numbers at a knob (`vision`
-for Apple Vision's poses on a device with no TrueDepth camera).
+ARKit's poses are smoothed as the Headshot tracker's are, Hold then One Euro, with still told
+from moving by the pose's own speed. An app that sets the smoothing takes its start from the
+runtime: `headshot_default_smoothing(&s)` gives every setting, `headshot_arkit_set_all_smoothing`
+sets them, and `headshot_arkit_filters_for(knob, vision, &filters)` gives Accela's and One Euro's
+numbers at a knob, for an app that runs one of them alone (`vision` for Apple Vision's poses on a
+device with no TrueDepth camera).
 
 ## How it works
 
@@ -786,8 +788,8 @@ it is for: `native`, `native-test`, `vision` and `ios-xcframework`.
 
 A release is two steps. `pixi run release` runs the suite, bumps the version, tags it and
 pushes, and the tag's workflow publishes this repository's GitHub Release. Once that is out,
-`publish-engines`, on a Windows machine with Godot and Unreal Engine 5.8 and with the tag checked
-out, tests and builds the Godot, Unity and Unreal packages and publishes them on
+`publish-engines`, on a Windows machine with Godot, Unreal Engine 5.8 and an editor of each Unity LTS line
+(`engines/unity/README.md`), and with the tag checked out, tests and builds the Godot, Unity and Unreal packages and publishes them on
 https://github.com/itsloopyo/rt-testing as a prerelease, with `claude_plugin.zip`, after checking
 that each file GitHub serves is the one built. The plugin carries the address and SHA-256 of each
 package, so it only ever installs that release's files. Once the prerelease has been tried,
