@@ -28,9 +28,8 @@ export interface HeadPose {
  * beside a desktop app, on native ONNX Runtime, which the page's work does not slow at all.
  */
 export type Backend = 'webgpu' | 'wasm' | 'native';
-/** The pose nets the package carries for the browser: "pose-c4", the one it reads with unless asked for another, and
- *  "tch_m", the net v0.0.3 ran. */
-export type PoseNet = 'pose-c4' | 'tch_m';
+/** The pose net the package reads the head with. */
+export type PoseNet = 'pose-c4';
 /**
  * How many times a tracked frame reads the head with the pose net: "four" (a narrow crop, for the head's place and
  * size, and three windows, whose rotations are averaged; what a tracker takes unless told), "spread" (five windows: six
@@ -54,7 +53,8 @@ export interface Smoothing {
     /** For "hold": the amount of the filter run on what hold gives, 0 to 1, 0 for none.
      *  Hold follows a moving head as the camera reads it, noise and all; this smooths that. */
     afterHold: number;
-    /** For "hold": the filter run after it, "one-euro" (unset) or "accela". */
+    /** For "hold": the filter run after it, "accela" (unset) or "one-euro". With ARKit's poses (arkitHost), unset is
+     *  "one-euro". */
     afterHoldFilter?: 'one-euro' | 'accela';
 }
 /** A box in camera frame pixels. */

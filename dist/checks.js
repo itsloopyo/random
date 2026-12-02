@@ -6,19 +6,6 @@ export function checkFov(fovDeg) {
     if (!(Number.isFinite(fovDeg) && fovDeg > 0 && fovDeg < 180))
         throw new RangeError(`headshot: a field of view of ${fovDeg} degrees: it is between 0 and 180`);
 }
-const POSE_NETS = ['pose-c4', 'tch_m'];
-/** `native`: the start may be the app's native tracker's, which reads with pose-c4 and no other (ARKit and Vision, with no pose net of the package's). */
-export function checkPoseNet(o, native) {
-    if (o.poseNet !== undefined && !POSE_NETS.includes(o.poseNet))
-        throw new RangeError(`headshot: no pose net called ${JSON.stringify(o.poseNet)}: it is one of ${POSE_NETS.join(', ')}`);
-    if (o.poseNetUrl !== undefined && (typeof o.poseNetUrl !== 'string' || o.poseNetUrl === ''))
-        throw new RangeError(`headshot: a poseNetUrl of ${JSON.stringify(o.poseNetUrl)}: it is the address of an ONNX file`);
-    if (o.poseNet !== undefined && o.poseNetUrl !== undefined)
-        throw new RangeError('headshot: poseNet and poseNetUrl both given: give one');
-    if (native && ((o.poseNet ?? 'pose-c4') !== 'pose-c4' || o.poseNetUrl !== undefined)) {
-        throw new RangeError(`headshot: ${o.poseNetUrl !== undefined ? 'a poseNetUrl' : `the pose net ${o.poseNet}`} is read in the browser only, and an app's native tracker reads with its own pose net: with \`native\` given, set backend "wasm" or "webgpu"`);
-    }
-}
 const POSE_READS = ['one', 'four', 'spread', 'all'];
 /** The reads a tracker takes unless told (the core's PoseReads::default()). */
 export const DEFAULT_POSE_READS = 'four';

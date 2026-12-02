@@ -9,8 +9,9 @@ export function smoothedHost(host, firmer = 0) {
     let loading = null;
     /** The smoothing asked for last, for a filter made after it was asked. */
     let asked = null;
-    /** As asked, `firmer` added to the filter after Hold. (Until a smoothing is asked for, the filter's own default: the
-     *  core's, output::WEBCAM_SMOOTHING; a host keeps none of its own.) */
+    /** As asked, `firmer` added to the filter after Hold. (Until a smoothing is asked for, the filter's own default:
+     *  headshot-wasm's PoseFilter, the core's output::WEBCAM_SMOOTHING with One Euro after Hold; a host keeps none of its
+     *  own.) */
     const set = (f, s) => {
         const after = firmer && s.filter === 'hold' && s.afterHold > 0 ? Math.min(1, s.afterHold + firmer) : s.afterHold;
         f.setSmoothing(s.filter, s.amount, s.holdMoves, after, s.afterHoldFilter);

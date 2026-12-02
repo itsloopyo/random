@@ -1,6 +1,6 @@
 import { type FrameReport } from './feed.js';
 import type { HeadTracker, PreparedHeadTracker, PrepareOptions, StartOptions } from './index.js';
-import type { Camera, PoseReads } from './types.js';
+import type { Camera, PoseNet, PoseReads } from './types.js';
 /**
  * How a page reaches the native tracker: given to the page by the app that hosts it. In
  * Electron, `serveHeadTracker` (this package's `host/electron-main.js`) is the app's end of it,
@@ -86,7 +86,7 @@ export declare class PreparedNative implements PreparedHeadTracker {
     ready: boolean;
     /** The headshot-native program, which says what reads its pose net, reads with pose-c4; ARKit and Vision read with no
      *  pose net of the package's. Known once the program is ready. */
-    poseNet: string | null;
+    poseNet: PoseNet | null;
     /** The pose reads the program was last sent, if any. */
     private readsSent;
     /** Ends a wait for a reply, when the tracker is disposed of meanwhile. */

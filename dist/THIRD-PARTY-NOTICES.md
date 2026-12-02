@@ -122,14 +122,10 @@ They are not under the MIT licence the code is under.
   a face.
 - `pose-c4.onnx` (`e8507062`) is the pose net the runtime runs, and `pose-c4-int8conv.onnx`
   (`54ac9fbb`) is its export with int8 convolutions.
-- `pose-tch_m.onnx` (`24ae4721`) is the earlier pose net, tch_m, and `pose-tch_m-int8conv.onnx`
-  (`86530238`) its export with int8 convolutions. The runtime runs them only where a page asks
-  for tch_m (the npm package's `poseNet` option); they stay in `models/` for apps that name them.
 - The npm package's `pose-c4-batch.onnx` is the float pose net with a dynamic batch size,
   written by `tools/batch_models.py`, and its `pose-c4-u7.bin` is the weights of
   `pose-c4-int8conv.onnx` in the form `crates/headshot-posenet` reads, written by
-  `tools/pose_weights.py`. `pose-tch_m-batch.onnx` and `pose-tch_m-u7.bin` are the same made
-  from tch_m. All are the models above, under the same licence.
+  `tools/pose_weights.py`. Both are the models above, under the same licence.
 
 The models keep the input size and tensor names of opentrack's `tracker-neuralnet` models
 (a 129x129 crop, `logit_box`, `pos_size`), so that the pipeline ported from it can run
@@ -139,10 +135,9 @@ them; no opentrack model weights are among them.
 
 itsloopyo trained all of them. pose-c4 started from random weights and was fine-tuned from
 that start in three steps; its weights are the average of the last three epochs of the third.
-tch_m's line also starts from a net trained from random weights, and tch_m was fine-tuned
-from it in two steps. The localizer's and the landmark net's training code loads no
-pretrained backbone. None of them holds pretrained image weights (ImageNet or the like), and
-other people's work went into the training as follows.
+The localizer's and the landmark net's training code loads no pretrained backbone. None of
+them holds pretrained image weights (ImageNet or the like), and other people's work went into
+the training as follows.
 
 - **Renders**: synthetic heads built on the ICT Face Model Light (copyright USC Institute for
   Creative Technologies, MIT), lit by and set against Poly Haven HDRIs (CC0). The landmark
@@ -150,13 +145,12 @@ other people's work went into the training as follows.
   same HDRIs as negatives. Every net trained on renders.
 - **Renders passed through Stable Diffusion XL** (image to image, for realism): RealVisXL V4.0
   and the SDXL ControlNets and VAE used with it, under the CreativeML Open RAIL++-M, Apache-2.0
-  and MIT licences. Both pose nets trained on these pictures. They hold no part of those models.
+  and MIT licences. pose-c4 trained on these pictures. It holds no part of those models.
 - **Pictures of invented people made with Stable Diffusion XL** (from text alone, with
   RealVisXL V4.0 again): 11,748 of pose-c4's training rows, one picture of one invented person
-  each, labelled as the stock frames below are. tch_m did not train on them. pose-c4 holds no
-  part of that model.
+  each, labelled as the stock frames below are. pose-c4 holds no part of that model.
 - **Stock video from Pexels**, frames of people in clips downloaded by hand by the owner under
-  the Pexels licence (https://www.pexels.com/license/). Both pose nets trained on them. Pexels and
+  the Pexels licence (https://www.pexels.com/license/). pose-c4 trained on them. Pexels and
   its contributors do not require credit; it is given here anyway.
 - **pose-c4's labels for the Pexels frames and the invented people**: how far the head is
   turned to the side came from a teacher itsloopyo built on Meta's DINOv2 ViT-L/14 with
@@ -187,15 +181,8 @@ other people's work went into the training as follows.
   first training run and first fine-tune the Face Landmarker's rows had no rotation target,
   and how often each was drawn was set from rotation read by an earlier itsloopyo net trained
   in part on MediaPipe's labels.
-- **tch_m's labels for the Pexels frames** came from itsloopyo's own nets, among them a
-  teacher built on Meta's DINOv2 ViT-L/14 (Apache-2.0) fine-tuned on itsloopyo's data. The
-  teacher is not in the models. Earlier in tch_m's line, frames were chosen and cropped with
-  Google's MediaPipe Face Landmarker, and the nets that labelled them had been trained in part
-  on MediaPipe's labels; 1,016 of tch_m's training rows still carry a MediaPipe position
-  target. The S3FD face detector, from Adrian Bulat's face-alignment package (BSD-3-Clause),
-  chose which stock frames were kept for tch_m; none of its output is a label.
 - **The owner's own recordings**, labelled with fiducial markers and with Apple's ARKit face
-  tracking, for both pose nets and the localizer; each int8 pose net was calibrated on 256 of
+  tracking, for pose-c4 and the localizer; the int8 pose net was calibrated on 256 of
   their frames. pose-c4 also trained on 920 frames of one more of the owner's recordings,
   found and cropped by BlazeFace and labelled by the teachers above, as the stock frames are.
 

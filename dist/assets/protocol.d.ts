@@ -1,4 +1,4 @@
-import type { Backend, CpuSimd, HeadPose, PoseNet, PoseReads, Smoothing, TrackerStatus } from '../types.js';
+import type { Backend, CpuSimd, HeadPose, PoseReads, Smoothing, TrackerStatus } from '../types.js';
 /** The side of the crop the pose and landmark nets read (crates/headshot's preprocess::INPUT). */
 export declare const CROP = 129;
 export declare const CROP_FLOATS: number;
@@ -11,13 +11,6 @@ export declare const POSE_READ_FLOATS = 7;
 export interface PortInit {
     port: MessagePort;
 }
-/** Page to each pose worker: its port, and which of the package's pose nets it reads with. */
-export interface PoseInit extends PortInit {
-    net: PoseNet;
-}
-/** The start of each pose net's file names in dist/assets/models: `<start>-batch.onnx` for the GPU (tools/batch_models.py)
- *  and `<start>-u7.bin` for the CPU (tools/pose_weights.py). */
-export declare const POSE_NET_FILES: Readonly<Record<PoseNet, string>>;
 /** Tracker worker to lane worker. */
 export interface NetRequest {
     id: number;
@@ -47,7 +40,7 @@ export interface CameraTrack {
 export type Turn = 0 | 90 | 180 | 270;
 /** Page to tracker worker. */
 export type ToTracker = 
-/** `poseNetUrl`, where given, is read on ONNX Runtime here in place of `poseNet`, and there are no pose workers. `poseReads` undefined is the tracker's own. */
+/** `poseReads` undefined is the tracker's own. */
 {
     type: 'init';
     lane: MessagePort;
@@ -55,8 +48,6 @@ export type ToTracker =
     backend: 'wasm' | 'webgpu' | 'timed';
     fovDeg: number | undefined;
     smoothing: Smoothing | undefined;
-    poseNet: PoseNet;
-    poseNetUrl: string | null;
     poseReads: PoseReads | undefined;
 }
 /** The camera's frames, read in the worker from here on. */

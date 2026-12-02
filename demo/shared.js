@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
 
-// What the demos share as one is left for the next: the menu's smoothing, pose net and reads a
+// What the demos share as one is left for the next: the menu's smoothing and reads a
 // frame, the camera's field of view, and, for the rest of the visit, the centre, and the camera when a demo
 // is opened from another's menu with it on, so the new one starts where that one left off. A
 // browser with no storage, or none for this page, keeps each for as long as the page lasts.
@@ -70,43 +70,6 @@ export function smoothingControls(changed) {
   });
   return current;
 }
-
-// The menu's pose net (#pose-net): the package's pose-c4 or tch_m, or OpenTrack's, offered only
-// by a demo server on this machine where its file has been put in packages/headshot/local/ by
-// hand. (It has no published licence, so it is kept out of the repository and is for comparing
-// here.) A new choice drops the centre, which the old net read, and `changed` is told. Gives the
-// net chosen now, its start options, and `ready`, which settles once it is known whether
-// OpenTrack's is there: a tracker is started only after it, so it starts on the net shown.
-const POSE_NET_KEY = 'headshot-demo-pose-net';
-const OPENTRACK_NET = '../local/opentrack-pose.onnx';
-export function poseNetControl(changed) {
-  const pick = document.getElementById('pose-net');
-  const kept = read(local, POSE_NET_KEY);
-  if (kept === 'pose-c4' || kept === 'tch_m') pick.value = kept;
-  let picked = false;
-  pick.addEventListener('change', () => {
-    picked = true;
-    write(local, POSE_NET_KEY, pick.value);
-    dropCentre();
-    changed();
-  });
-  const onThisMachine = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  const ready = !onThisMachine
-    ? Promise.resolve()
-    : fetch(OPENTRACK_NET, { method: 'HEAD' }).then(
-        (r) => {
-          if (!r.ok) return;
-          pick.add(new Option("OpenTrack's (on this machine)", 'opentrack'));
-          if (kept === 'opentrack' && !picked) pick.value = kept;
-        },
-        (e) => console.info(`headshot demo: could not look for OpenTrack's pose net: ${e.message}`),
-      );
-  const chosen = () => pick.value;
-  const options = () => (pick.value === 'opentrack' ? { poseNetUrl: OPENTRACK_NET } : { poseNet: pick.value });
-  return { chosen, options, ready };
-}
-// A tracker's `poseNet` as the status line names it.
-export const poseNetName = (poseNet) => (poseNet?.endsWith('/local/opentrack-pose.onnx') ? "OpenTrack's" : poseNet);
 
 // The menu's reads a frame (#pose-reads): how many times a tracked frame reads the head with the
 // pose net, as `setPoseReads` takes it, started from what this browser kept. `changed` is told

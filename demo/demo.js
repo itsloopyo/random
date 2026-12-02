@@ -13,7 +13,7 @@
 import { CentreRefusedError, listCameras, startHeadTracker } from '../dist/index.js';
 import { AdsFade, scaleAngleForZoom, scaleLeanForZoom, splitLean } from './ads.js';
 import { createRenderer, EYE_RELIEF, GUN_DROP, GUN_SIDE, MUZZLE, SIGHTS_DROP } from './render.js';
-import { cameraFov, cameraHandedOn, dropCentre, handCameraOn, keepCentre, keptCentre, poseNetControl, poseNetName, poseReadsControl, showLabs, smoothingControls } from './shared.js';
+import { cameraFov, cameraHandedOn, dropCentre, handCameraOn, keepCentre, keptCentre, poseReadsControl, showLabs, smoothingControls } from './shared.js';
 import { aimGun, barrelFrom, gunOn, lessonText, startLesson, updateLesson } from './tutorial.js';
 import { castRay, eyeOf, knockDown, movePlayer, moveTargets, newPlayer, newTargets, TARGET_HEIGHT } from './world.js';
 
@@ -51,19 +51,6 @@ const hitsOut = document.getElementById('hits');
 // The menu's smoothing, kept in this browser so that a reload keeps what was chosen.
 const smoothing = smoothingControls((s) => tracker?.setSmoothing(s));
 const poseReads = poseReadsControl((reads) => tracker?.setPoseReads(reads));
-// (A tracker's pose net is set as it starts, so another is had by starting it again, on a fresh
-// centre.)
-const poseNet = poseNetControl(() => {
-  if (tracker) restart();
-});
-// Starts the tracker again with what the menu says now, the tutorial kept as a pause keeps it.
-// `toPlay` as for start; without it the menu is left as it is.
-function restart(toPlay = false) {
-  tracker.stop();
-  paused = true;
-  stopped('', false);
-  start(toPlay, toPlay);
-}
 
 let renderer;
 try {
@@ -96,8 +83,6 @@ let lesson = null, lessonDone = false, attract = true;
 window.headshotDemo = { tracker: null, error: null, game };
 
 let tracker = null;
-// `run` counts the starts, so a tracker given up on is not heard from after.
-let run = 0;
 let centred = false;
 // The camera is let go while the demo is out of sight (its tab hidden, the window minimised, or the demo scrolled
 // out of view in the page it is shown in), and Resume camera opens it again on the centre it had. The centre is
@@ -170,9 +155,8 @@ async function showCameras() {
   return cameras;
 }
 
-function stopped(message, focusStart = true) {
+function stopped(message) {
   tracker = null;
-  run++;
   if (!paused) dropCentre();
   // (Paused, the tutorial waits for the camera to come back.)
   if (lesson && !paused) endLesson();
@@ -186,7 +170,7 @@ function stopped(message, focusStart = true) {
   // An error is said on the menu, so the game gives way to it.
   if (message) leavePlay();
   menu();
-  if (!playing && focusStart) startButton.focus({ preventScroll: true });
+  if (!playing) startButton.focus({ preventScroll: true });
 }
 
 function failed(e) {
@@ -204,13 +188,11 @@ function onPose() {
   const s = tracker?.status;
   if (!s || now - statusAt < 250) return;
   statusAt = now;
-  const where = tracker.backend === 'wasm' && tracker.cpuWorkers ? `wasm, ${tracker.simd} SIMD, ${tracker.cpuWorkers} workers` : tracker.backend;
-  state.textContent = `${where} | ${poseNetName(tracker.poseNet)} | ${s.tracking ? 'tracking' : 'no head in view'} | ${s.rate_hz.toFixed(0)} Hz, paced to ${s.pace_hz.toFixed(0)}, camera ${s.camera_hz === null ? '?' : s.camera_hz.toFixed(0)} | pose net ${s.pose_ms.toFixed(1)} ms | camera to pose ${s.latency_p50_ms.toFixed(0)} ms | frame ${s.frame_width}x${s.frame_height}, screen ${screen.orientation?.angle ?? '?'} deg`;
+  const where = tracker.backend === 'wasm' ? `wasm, ${tracker.simd} SIMD, ${tracker.cpuWorkers} workers` : tracker.backend;
+  state.textContent = `${where} | ${s.tracking ? 'tracking' : 'no head in view'} | ${s.rate_hz.toFixed(0)} Hz, paced to ${s.pace_hz.toFixed(0)}, camera ${s.camera_hz === null ? '?' : s.camera_hz.toFixed(0)} | pose net ${s.pose_ms.toFixed(1)} ms | camera to pose ${s.latency_p50_ms.toFixed(0)} ms | frame ${s.frame_width}x${s.frame_height}, screen ${screen.orientation?.angle ?? '?'} deg`;
 }
 
-startButton.onclick = () => start(true);
-// `toPlay`: into play once it is up, as from the Start button, or back to the menu.
-async function start(toPlay, focusPlay = true) {
+startButton.onclick = async () => {
   startButton.disabled = true;
   // (Play starts once the camera is up, and sound can be woken only by the click itself. It is
   // heard only in play.)
@@ -218,10 +200,7 @@ async function start(toPlay, focusPlay = true) {
   errorOut.textContent = '';
   window.headshotDemo.error = null;
   state.textContent = 'Loading the tracker and opening the camera...';
-  const mine = ++run;
-  await poseNet.ready;
-  if (mine !== run) return;
-  const cameraId = cameraSelect.value, fovDeg = cameraFov(), netAsked = poseNet.chosen();
+  const cameraId = cameraSelect.value, fovDeg = cameraFov();
   // (A centre is kept with its camera: another camera starts afresh.)
   const centre = keptCentre(cameraId, fovDeg);
   centred = centre !== undefined;
@@ -235,38 +214,33 @@ async function start(toPlay, focusPlay = true) {
       fovDeg,
       smoothing: smoothing(),
       poseReads: poseReads(),
-      ...poseNet.options(),
       onPose,
       onCentre: (c) => {
-        if (mine !== run) return;
         keepCentre(c, cameraId, fovDeg);
         centred = true;
         if (hintUntil === Infinity) unsay();
       },
-      onError: (e) => {
-        if (mine === run) failed(e);
-      },
+      onError: failed,
     });
   } catch (e) {
-    if (mine === run) failed(e);
+    failed(e);
     return;
   }
-  // (The graphics went while it loaded, and the menu says so; or it was given up on.)
-  if (graphicsLost || mine !== run) return started.stop();
+  // (The graphics went while it loaded, and the menu says so.)
+  if (graphicsLost) return started.stop();
   tracker = started;
   // (The menu could be changed while it loaded.)
   tracker.setSmoothing(smoothing());
   tracker.setPoseReads(poseReads());
-  if (poseNet.chosen() !== netAsked) return restart(toPlay);
   paused = false;
   window.headshotDemo.tracker = tracker;
   cameraPick.hidden = true;
   menu();
   if (!centred) say(HOLD_STILL);
   if (!shown()) return pause();
-  if (focusPlay) playButton.focus({ preventScroll: true });
-  if (toPlay) startPlay(true);
-}
+  playButton.focus({ preventScroll: true });
+  startPlay(true);
+};
 
 const shown = () => !document.hidden && inView;
 function pause() {
@@ -875,7 +849,7 @@ if (navigator.mediaDevices) {
   // A demo opened from another with the camera on starts it on the same camera. (Play then waits
   // for a click, as the browser gives the mouse only to one.)
   const handed = cameraHandedOn();
-  Promise.all([showCameras(), poseNet.ready]).then(([cameras]) => {
+  showCameras().then((cameras) => {
     if (handed === null || tracker || startButton.disabled) return;
     cameraSelect.value = cameras.some((c) => c.id === handed) ? handed : '';
     startButton.onclick();

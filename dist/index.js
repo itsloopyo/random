@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
 import { openCamera, stopStream } from './camera.js';
-import { CentreRefusedError, checkFov, checkPoseNet, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS } from './checks.js';
+import { CentreRefusedError, checkFov, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS } from './checks.js';
 import { PoseFeed } from './feed.js';
 import { CameraFrames } from './frames.js';
 import { NativeTakenOver, prepareNative } from './native.js';
@@ -9,13 +9,12 @@ export { STALE_MS } from './fresh.js';
 export { arkitHost } from './arkit.js';
 export { CentreRefusedError } from './checks.js';
 export { listCameras } from './camera.js';
-/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.5, with "one-euro"
- *  after it at an afterHold of 0.75. */
-export const DEFAULT_SMOOTHING = Object.freeze({ filter: 'hold', amount: 0.5, holdMoves: 0.5, afterHold: 0.75, afterHoldFilter: 'one-euro' });
+/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.5, with "accela"
+ *  after it at an afterHold of 0.65. */
+export const DEFAULT_SMOOTHING = Object.freeze({ filter: 'hold', amount: 0.5, holdMoves: 0.5, afterHold: 0.65, afterHoldFilter: 'accela' });
 /** The most pose reads a frame can take (the core's tracker::POSE_READS_PER_FRAME), which a pose worker takes one at a time: more workers would sit idle. */
 const MOST_CPU_WORKERS = 19;
-/** `video`: the start follows a video, which the native tracker cannot. */
-function checkPrepare(options, video = false) {
+function checkPrepare(options) {
     if (options.fovDeg !== undefined)
         checkFov(options.fovDeg);
     if (options.smoothing)
@@ -30,9 +29,6 @@ function checkPrepare(options, video = false) {
     if (options.cpuWorkers !== undefined && !(Number.isInteger(options.cpuWorkers) && options.cpuWorkers >= 1 && options.cpuWorkers <= MOST_CPU_WORKERS)) {
         throw new RangeError(`headshot: ${options.cpuWorkers} CPU workers: it is a whole number from 1 to ${MOST_CPU_WORKERS}`);
     }
-    checkPoseNet(options, !!options.native && options.backend !== 'wasm' && options.backend !== 'webgpu' && !video);
-    if (options.cpuWorkers !== undefined && options.poseNetUrl !== undefined)
-        throw new RangeError('headshot: cpuWorkers and poseNetUrl both given: a pose net given by address runs on ONNX Runtime, not in the pose workers');
 }
 /**
  * Loads the tracker's workers and nets without a camera, so that `start` later has only the
@@ -70,16 +66,14 @@ async function prepare(options) {
         assets.pathname += '/';
     // (Workers asked for are the CPU's, so they keep "auto" there.)
     const backend = options.backend === 'wasm' || options.backend === 'webgpu' ? options.backend : options.cpuWorkers !== undefined ? 'wasm' : await autoBackend();
-    const poseNet = options.poseNet ?? 'pose-c4';
-    const poseNetUrl = options.poseNetUrl === undefined ? null : new URL(options.poseNetUrl, location.href).href;
-    const cpuWorkers = backend === 'webgpu' || poseNetUrl ? 0 : (options.cpuWorkers ?? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)));
+    const cpuWorkers = backend === 'webgpu' ? 0 : (options.cpuWorkers ?? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)));
     /** The tracker worker first, then the lane worker and the pose workers. */
     const workers = [];
     /** A worker given one end of a channel; the other end is for the tracker worker. */
-    const connect = (w, pose) => {
+    const connect = (w) => {
         workers.push(w);
         const channel = new MessageChannel();
-        w.postMessage({ ...pose, port: channel.port1 }, [channel.port1]);
+        w.postMessage({ port: channel.port1 }, [channel.port1]);
         return channel.port2;
     };
     const ports = [];
@@ -88,7 +82,7 @@ async function prepare(options) {
         workers.push(new Worker(new URL('tracker-worker.js', assets), { type: 'module', name: 'headshot-tracker' }));
         lane = connect(new Worker(new URL('lane-worker.js', assets), { type: 'module', name: 'headshot-lane' }));
         for (let i = 0; i < cpuWorkers; i++)
-            ports.push(connect(new Worker(new URL('pose-worker.js', assets), { type: 'module', name: `headshot-pose-${i}` }), { net: poseNet }));
+            ports.push(connect(new Worker(new URL('pose-worker.js', assets), { type: 'module', name: `headshot-pose-${i}` })));
     }
     catch (e) {
         workers.forEach((w) => w.terminate());
@@ -109,7 +103,7 @@ async function prepare(options) {
         };
         for (const w of workers)
             w.onerror = (e) => fail(workerFailed(workers, w, e));
-        const init = { type: 'init', lane, pose: ports, backend, fovDeg: options.fovDeg, smoothing: options.smoothing, poseNet, poseNetUrl, poseReads: options.poseReads };
+        const init = { type: 'init', lane, pose: ports, backend, fovDeg: options.fovDeg, smoothing: options.smoothing, poseReads: options.poseReads };
         trackerWorker.postMessage(init, [lane, ...ports]);
     });
     if (ready.gpuRefused)
@@ -121,11 +115,11 @@ async function prepare(options) {
     if (ready.backend === 'webgpu' && cpuWorkers > 0) {
         // (The GPU was the faster: the CPU's pose workers it was timed against are let go.)
         workers.splice(2).forEach((w) => w.terminate());
-        return new Prepared(ready.backend, ready.simd, 0, poseNetUrl ?? poseNet, options.poseReads ?? DEFAULT_POSE_READS, workers);
+        return new Prepared(ready.backend, ready.simd, 0, options.poseReads ?? DEFAULT_POSE_READS, workers);
     }
     if (ready.simd === 'plain')
         console.warn('headshot: this browser has no WebAssembly relaxed SIMD, so the CPU path reads on plain SIMD, at about a fifth of the speed');
-    return new Prepared(ready.backend, ready.simd, cpuWorkers, poseNetUrl ?? poseNet, options.poseReads ?? DEFAULT_POSE_READS, workers);
+    return new Prepared(ready.backend, ready.simd, cpuWorkers, options.poseReads ?? DEFAULT_POSE_READS, workers);
 }
 /**
  * The browser backend "auto" picks: "timed" on a device whose browser says it is a phone or
@@ -153,7 +147,7 @@ new Error(`headshot: the ${workerName(workers, w)} failed: ${e instanceof ErrorE
 /** Opens the camera (unless given a video) and starts tracking the head in it, loading the nets while the camera opens. */
 export async function startHeadTracker(options) {
     // (Before the camera is asked for, so that a bad option never turns it on.)
-    checkPrepare(options, !!options.video);
+    checkPrepare(options);
     if (options.video && options.backend === 'native')
         throw new RangeError('headshot: the native tracker opens the camera itself and cannot follow a video');
     const natively = options.video ? null : await native(options);
@@ -192,9 +186,9 @@ class Prepared {
     backend;
     simd;
     cpuWorkers;
-    poseNet;
     poseReads;
     workers;
+    poseNet = 'pose-c4';
     state = 'ready';
     /** Why it can no longer start, if a worker failed while it waited. */
     broken = null;
@@ -202,11 +196,10 @@ class Prepared {
     abandon = null;
     trackerWorker;
     /** `workers`: the tracker worker first, then the lane worker and the pose workers. */
-    constructor(backend, simd, cpuWorkers, poseNet, poseReads, workers) {
+    constructor(backend, simd, cpuWorkers, poseReads, workers) {
         this.backend = backend;
         this.simd = simd;
         this.cpuWorkers = cpuWorkers;
-        this.poseNet = poseNet;
         this.poseReads = poseReads;
         this.workers = workers;
         const trackerWorker = (this.trackerWorker = workers[0]);

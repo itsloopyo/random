@@ -110,7 +110,7 @@ export class HeadTracker {
      * The smoothing filter ("off", "accela", "one-euro", "steady" or "hold"), how heavily it
      * smooths, 0 lightest to 1 heaviest (steady has no amount), and for "hold" how firmly it holds an axis the head is not
      * moving while it moves another, 0 to 1, and the amount of the filter run after it, 0 for
-     * none; that filter is "one-euro" (unnamed) or "accela".
+     * none; that filter is "accela" (unnamed) or "one-euro".
      * @param {string} filter
      * @param {number} amount
      * @param {number} hold_moves
@@ -190,7 +190,8 @@ export class PoseFilter {
         return v1;
     }
     /**
-     * [`WEBCAM_SMOOTHING`], on Hold whatever its engine: these poses come with no picture for Steady.
+     * [`WEBCAM_SMOOTHING`], on Hold whatever its engine (these poses come with no picture for Steady), with
+     * [`AFTER_HOLD`] after it.
      */
     constructor() {
         const ret = wasm.posefilter_new();
@@ -205,8 +206,9 @@ export class PoseFilter {
         wasm.posefilter_reset(this.__wbg_ptr);
     }
     /**
-     * As [`HeadTracker::set_smoothing`], but for "steady": Steady reads the Headshot tracker's
-     * picture, which a pose from elsewhere does not come with.
+     * As [`HeadTracker::set_smoothing`], but for "steady" (Steady reads the Headshot tracker's
+     * picture, which a pose from elsewhere does not come with), and with no filter after Hold
+     * named it is [`AFTER_HOLD`]'s.
      * @param {string} filter
      * @param {number} amount
      * @param {number} hold_moves

@@ -94,9 +94,8 @@ pixi run package
 ```
 
 This writes `packages/headshot/dist`. `index.js` and its types are what your page imports.
-`assets/` (about 70 MB) holds the tracker's workers, its WebAssembly, ONNX Runtime Web and the
-models. `assets/models` has each browser pose net twice, `<net>-batch.onnx` for the GPU and
-`<net>-u7.bin` for the CPU: `pose-c4`, and `pose-tch_m` for the `poseNet` option. Ship `dist` with your app as one folder. The tracker loads `assets/` from beside
+`assets/` (about 50 MB) holds the tracker's workers, its WebAssembly, ONNX Runtime Web and the
+models. Ship `dist` with your app as one folder. The tracker loads `assets/` from beside
 `index.js`, from your own app's files: nothing is downloaded from the internet. If a bundler
 moves `index.js` away from `assets/`, pass the folder's address as `assetsUrl`. It has to be on
 the page's own origin.
@@ -136,8 +135,6 @@ both are ready.
 | `cpuWorkers` | How many workers run the pose net on the CPU. Unset, the core count less two, from 1 to 4. |
 | `fovDeg` | The camera's diagonal field of view in degrees. Unset, 56. |
 | `smoothing` | See [Smoothing](#smoothing). |
-| `poseNet` | Which pose net reads the head: `'pose-c4'` (unset) or `'tch_m'`, the net v0.0.3 ran. For comparing them. Browser only: with `native` given, anything but `'pose-c4'` needs `backend` `'wasm'` or `'webgpu'`, and is refused otherwise. |
-| `poseNetUrl` | For comparing nets: the address of an ONNX pose net to use instead, with an input `input` of `[batch, 1, 129, 129]` and outputs `pos_size` and `quat`. Its batch is dynamic or 1. It runs on ONNX Runtime in the tracker worker: on WebGPU with `backend: 'webgpu'`, otherwise on ONNX Runtime's WebAssembly on one thread with no pose workers, so on the CPU it is slower than the package's nets. A net with a batch of 1 reads a frame's crops one run at a time. Not with `poseNet` or `cpuWorkers`; browser only, as `poseNet`. |
 | `poseReads` | How many times a tracked frame reads the head with the pose net: `'four'` (unset), `'spread'` (six), `'all'` (19) or `'one'`. With more than one, the first read gives the head's place and size and its rotation is the average of the others', so more reads average more of the pose net's noise out of the rotation and are more work for the pose net every frame. In the browser and in the native tracker; a tracker with no pose net (ARKit, Vision) takes no notice of it. |
 | `video` | A playing `<video>` of the camera. Unset, the tracker opens a camera itself and closes it at `stop()`. |
 | `cameraId` | Which camera to open, an id from `listCameras()`. Unset, the default camera. |
@@ -156,8 +153,8 @@ The tracker:
 | `tracking` | Whether a head is being tracked. |
 | `status` | Diagnostics: the crop, the localizer's box and score, `rate_hz` against `camera_hz`, `behind`, the pose net's time and capture-to-pose latency. |
 | `backend` | `'wasm'`, `'webgpu'` or `'native'`. |
-| `simd`, `cpuWorkers` | On the CPU, `'relaxed'` or `'plain'` SIMD (plain is about a fifth of the speed), and the worker count. Both `null` and 0 with a `poseNetUrl`. |
-| `poseNet` | The pose net in use: `'pose-c4'`, `'tch_m'`, or the `poseNetUrl` as a full address. `'pose-c4'` for the native tracker, `null` for ARKit and Vision. |
+| `simd`, `cpuWorkers` | On the CPU, `'relaxed'` or `'plain'` SIMD (plain is about a fifth of the speed), and the worker count. |
+| `poseNet` | The pose net in use: `'pose-c4'`. `null` for ARKit and Vision. |
 | `poseReads` | The pose net's reads a frame, as started with or last set: `'one'`, `'four'`, `'spread'` or `'all'`. `null` for ARKit and Vision. |
 | `frames` | Where camera frames are read: `'worker'`, `'page'` or `'native'`. |
 
@@ -180,7 +177,7 @@ own if you want one.
 ### Smoothing
 
 ```js
-tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.5, afterHold: 0.75, afterHoldFilter: 'one-euro' });
+tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.5, afterHold: 0.65, afterHoldFilter: 'accela' });
 ```
 
 Those are the defaults, exported as `DEFAULT_SMOOTHING`.
@@ -191,7 +188,7 @@ Those are the defaults, exported as `DEFAULT_SMOOTHING`.
 | `amount` | For `hold`, `accela` and `one-euro`: 0 lightest to 1 heaviest. `steady` has no amount. |
 | `holdMoves` | For `hold`: how firmly an axis the head isn't moving is held while another moves, 0 to 1. |
 | `afterHold` | For `hold`: the amount of a second filter run after it, 0 for none. |
-| `afterHoldFilter` | That filter: `'one-euro'` (the default) or `'accela'`. |
+| `afterHoldFilter` | That filter: `'accela'` (the default) or `'one-euro'`. |
 
 No filter runs twice. `off` is the pose as the tracker read it.
 
@@ -203,9 +200,12 @@ it followed a turn 7 to 10 ms behind the pose on the owner's recordings. It has 
 still head steady and follows a moving one without the lag a fixed filter adds to slow turns.
 
 The filter after it smooths a moving head, and the pose trails the head by more the higher
-`afterHold` is. On the owner's recordings the default of 0.75 trailed a turn of 5 to 20 degrees
-a second by about 0.14 s and a faster one by about 0.085 s; at 0.3 those were 0.054 s and
-0.028 s, with twice the roughness on a slow turn.
+`afterHold` is. On the owner's recordings the default, `accela` at 0.65, trailed a turn of 5 to
+20 degrees a second by about 0.14 s and a faster one by about 0.09 s; at 0.5 those were
+0.125 s and 0.075 s. `one-euro` at 0.75 trails by as much and is smoother on a move (a slow
+turn about a fifth less rough, a fast one about two fifths), but a still head sways under it by
+about a tenth of a degree in yaw where under `accela` it swayed by a hundredth, and the view
+travels further after a stop before it rests.
 
 `accela` and `one-euro` run on the pose as read, not on `steady`'s output: they were tuned on
 it.
@@ -271,13 +271,8 @@ Started with a finger, it plays with thumbs: one on the left of the picture walk
 right aims, and Fire, Jump and Sights are buttons. The demo tracks on the GPU on an iPhone or
 iPad and on the CPU elsewhere; `?backend=wasm`, `webgpu` or `auto` in the address picks another.
 The menu sets the smoothing as `setSmoothing` takes it, starting from `DEFAULT_SMOOTHING`. It
-also picks the pose net, `pose-c4` or `tch_m`, and the reads a frame, 4, 6 or 19, as `setPoseReads`
-takes them (`'four'`, `'spread'`, `'all'`). The browser keeps all three for the next visit. A net
-chosen while the camera is on starts the tracker again on it, with a fresh centre; the reads
-change on the running tracker. OpenTrack's
-pose net has no published licence, so it is not in the repository: put a copy at
-`packages/headshot/local/opentrack-pose.onnx` (a folder git ignores) and the menu offers it too,
-as a `poseNetUrl`, when the demo is served from localhost as `pixi run demo` serves it.
+also sets the reads a frame, 4, 6 or 19, as `setPoseReads` takes them (`'four'`, `'spread'`,
+`'all'`), and they change on the running tracker. The browser keeps both for the next visit.
 
 With the sights up it works as the head-tracking mods' default aim mode, sights locked. The view
 zooms in 1.5 times, and the head's turn and the lean across the view are scaled down by the
@@ -313,7 +308,7 @@ view drifts by itself.
   itself. `racing-world.js` is the table, the car and the laps.
 
 A demo opened from another's menu while the camera is on starts it again on the same camera and
-centre. `shared.js` holds what the demos share: the smoothing, pose net and reads menus and what is
+centre. `shared.js` holds what the demos share: the smoothing and reads menus and what is
 carried from one to the next. `shell.js` is the page around the window and RC racing, and
 `scene.js` their drawing.
 
@@ -704,9 +699,9 @@ have Windows x64 libraries only for now.
     Unity 2021.3, and its C# calls give the recording's poses from a .NET program.
 - iOS plugin: run in an app on an iPad; its poses have not yet been checked on a device. The
   Swift package has not been built.
-- Accuracy with the defaults and the earlier pose net, tch_m, on a held-out recording with
+- Accuracy with the defaults and the pose net v0.0.3 ran, on a held-out recording with
   marker-measured head poses (3,548 frames, turns past 45 degrees included): median rotation
-  error 3.75 degrees, 90th percentile 7.72, median depth error 4.2%. The default pose net is now
+  error 3.75 degrees, 90th percentile 7.72, median depth error 4.2%. The pose net is now
   pose-c4, and these figures have not been redone with it.
 
 ## Licence

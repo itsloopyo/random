@@ -8,7 +8,7 @@
 import { listCameras, startHeadTracker } from '../dist/index.js';
 import { CLOSEST, eyeFrom } from './offaxis.js';
 import { createScene } from './scene.js';
-import { cameraFov, cameraHandedOn, dropCentre, handCameraOn, keepCameraFov, keepCentre, keptCentre, poseNetControl, poseNetName, poseReadsControl, remember, remembered, showLabs, smoothingControls } from './shared.js';
+import { cameraFov, cameraHandedOn, dropCentre, handCameraOn, keepCameraFov, keepCentre, keptCentre, poseReadsControl, remember, remembered, showLabs, smoothingControls } from './shared.js';
 
 const params = new URLSearchParams(location.search);
 export const stillScene = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -110,11 +110,6 @@ export function windowShell({ onView = () => {} } = {}) {
 
   const smoothing = smoothingControls((s) => tracker?.setSmoothing(s));
   const poseReads = poseReadsControl((reads) => tracker?.setPoseReads(reads));
-  // (A tracker's pose net is set as it starts, so another is had by starting it again, on a fresh
-  // centre.)
-  const poseNet = poseNetControl(() => {
-    if (tracker) restart();
-  });
 
   async function showCameras() {
     const cameras = await listCameras();
@@ -153,8 +148,8 @@ export function windowShell({ onView = () => {} } = {}) {
     const now = performance.now(), s = tracker?.status;
     if (!s || now - statusAt < 250) return;
     statusAt = now;
-    const where = tracker.backend === 'wasm' && tracker.cpuWorkers ? `wasm, ${tracker.simd} SIMD, ${tracker.cpuWorkers} workers` : tracker.backend;
-    state.textContent = `${where} | ${poseNetName(tracker.poseNet)} | ${s.tracking ? 'tracking' : 'no head in view'} | ${s.rate_hz.toFixed(0)} Hz | camera to pose ${s.latency_p50_ms.toFixed(0)} ms`;
+    const where = tracker.backend === 'wasm' ? `wasm, ${tracker.simd} SIMD, ${tracker.cpuWorkers} workers` : tracker.backend;
+    state.textContent = `${where} | ${s.tracking ? 'tracking' : 'no head in view'} | ${s.rate_hz.toFixed(0)} Hz | camera to pose ${s.latency_p50_ms.toFixed(0)} ms`;
   }
 
   // `toView`: on to the demo once it is up, or left at the menu.
@@ -163,10 +158,7 @@ export function windowShell({ onView = () => {} } = {}) {
     errorOut.textContent = '';
     window.headshotDemo.error = null;
     state.textContent = 'Loading the tracker and opening the camera...';
-    const mine = ++run;
-    await poseNet.ready;
-    if (mine !== run) return;
-    const fovAsked = fovNow, netAsked = poseNet.chosen(), centre = keptCentre(id, fovAsked);
+    const mine = ++run, fovAsked = fovNow, centre = keptCentre(id, fovAsked);
     centred = centre !== undefined;
     unsay();
     let started;
@@ -178,7 +170,6 @@ export function windowShell({ onView = () => {} } = {}) {
         fovDeg: fovAsked,
         smoothing: smoothing(),
         poseReads: poseReads(),
-        ...poseNet.options(),
         onPose,
         onCentre: (c) => {
           if (mine !== run) return;
@@ -201,7 +192,7 @@ export function windowShell({ onView = () => {} } = {}) {
     // (The menu could be changed while it loaded.)
     tracker.setSmoothing(smoothing());
     tracker.setPoseReads(poseReads());
-    if (fovNow !== fovAsked || poseNet.chosen() !== netAsked) return restart(toView);
+    if (fovNow !== fovAsked) return restart(toView);
     paused = false;
     window.headshotDemo.tracker = tracker;
     cameraPick.hidden = true;
@@ -320,7 +311,7 @@ export function windowShell({ onView = () => {} } = {}) {
     navigator.mediaDevices.addEventListener('devicechange', showCameras);
     // A demo opened from another with the camera on starts it on the same camera.
     const handed = cameraHandedOn();
-    Promise.all([showCameras(), poseNet.ready]).then(([cameras]) => {
+    showCameras().then((cameras) => {
       if (handed === null || tracker || startButton.disabled) return;
       cameraSelect.value = cameras.some((c) => c.id === handed) ? handed : '';
       start(cameraSelect.value);

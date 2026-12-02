@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
-import { CROP_FLOATS, POSE_NET_FILES, POSE_READ_FLOATS } from './protocol.js';
-async function load(poseNet) {
+import { CROP_FLOATS, POSE_READ_FLOATS } from './protocol.js';
+async function load() {
     const fetchBytes = async (name) => {
         const r = await fetch(new URL(name, import.meta.url));
         if (!r.ok)
             throw new Error(`${name}: ${r.status} ${r.statusText}`);
         return new Uint8Array(await r.arrayBuffer());
     };
-    const [relaxed, weights] = await Promise.all([fetchBytes('./headshot_posenet_relaxed.wasm'), fetchBytes(`./models/${POSE_NET_FILES[poseNet]}-u7.bin`)]);
+    const [relaxed, weights] = await Promise.all([fetchBytes('./headshot_posenet_relaxed.wasm'), fetchBytes('./models/pose-c4-u7.bin')]);
     // (A browser without relaxed SIMD refuses the whole module, so the other is built without it.)
     const simd = WebAssembly.validate(relaxed) ? 'relaxed' : 'plain';
     const bytes = simd === 'relaxed' ? relaxed : await fetchBytes('./headshot_posenet_simd.wasm');
@@ -28,7 +28,7 @@ self.onmessage = async (e) => {
     const port = e.data.port;
     let net, simd;
     try {
-        ({ net, simd } = await load(e.data.net));
+        ({ net, simd } = await load());
     }
     catch (err) {
         port.postMessage({ id: -1, error: `the pose net did not load: ${err instanceof Error ? err.message : String(err)}` });

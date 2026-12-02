@@ -43,28 +43,14 @@ export interface PrepareOptions {
     /** Unset, DEFAULT_SMOOTHING. */
     smoothing?: Smoothing;
     /**
-     * Which of the package's pose nets reads the head, for comparing them: "pose-c4" (unset) or "tch_m", the net v0.0.3
-     * ran. In the browser only: with `native` given, any but "pose-c4" needs `backend` "wasm" or "webgpu".
-     */
-    poseNet?: PoseNet;
-    /**
-     * For comparing nets: the address of a pose net to read the head with in place of the package's, an ONNX file with
-     * the package's pose nets' input and outputs (an input "input" of [batch, 1, 129, 129], outputs "pos_size" and
-     * "quat"), its batch dynamic or 1. It runs on ONNX Runtime in the tracker worker, on WebGPU with the backend "webgpu"
-     * and otherwise on ONNX Runtime's WebAssembly on one thread, with no pose workers (so slower on the CPU than the
-     * package's nets, which read in int8 on up to four); a net whose batch is 1 reads a frame's crops one run at a time. Not
-     * with `poseNet` or `cpuWorkers`, and in the browser only, as `poseNet`.
-     */
-    poseNetUrl?: string;
-    /**
      * How many times a tracked frame reads the head with the pose net: "four" (unset), "spread" (six), "all" (19) or
      * "one". `setPoseReads` changes it on a running tracker. A tracker that reads with no pose net of this package's
      * (ARKit, Apple's Vision) has no such reads and takes no notice of it.
      */
     poseReads?: PoseReads;
 }
-/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.5, with "one-euro"
- *  after it at an afterHold of 0.75. */
+/** The smoothing a tracker runs unless it is given one: "hold" at an amount of 0.5, holdMoves 0.5, with "accela"
+ *  after it at an afterHold of 0.65. */
 export declare const DEFAULT_SMOOTHING: Readonly<Required<Smoothing>>;
 export interface StartOptions {
     /** Called after each frame the tracker reads, with the pose, or null when it published none (no head tracked). Frames it lets go to keep its pace are not reported. */
@@ -96,13 +82,10 @@ export interface PreparedHeadTracker {
     readonly backend: Backend;
     /** On the browser's CPU path, the SIMD it reads with ("plain" is about a fifth of the speed); null on WebGPU and natively. */
     readonly simd: CpuSimd | null;
-    /** On the browser's CPU path, the workers the pose net's reads are shared among; 0 on WebGPU, natively and with a `poseNetUrl`. */
+    /** On the browser's CPU path, the workers the pose net's reads are shared among; 0 on WebGPU and natively. */
     readonly cpuWorkers: number;
-    /**
-     * The pose net the head is read with: "pose-c4" or "tch_m", or the address of a `poseNetUrl` in full. The native
-     * tracker's is "pose-c4"; null for a tracker that reads with no pose net of this package's (ARKit, Apple's Vision).
-     */
-    readonly poseNet: string | null;
+    /** The pose net the head is read with; null for a tracker that reads with no pose net of this package's (ARKit, Apple's Vision). */
+    readonly poseNet: PoseNet | null;
     /** Whether `start` may be called: it has not been started or disposed, and its workers have not failed. */
     readonly startable: boolean;
     /**
@@ -121,7 +104,7 @@ export interface HeadTracker {
     /** As PreparedHeadTracker's. */
     readonly simd: CpuSimd | null;
     readonly cpuWorkers: number;
-    readonly poseNet: string | null;
+    readonly poseNet: PoseNet | null;
     /** The pose net's reads a frame, as started with or last set; null for a tracker whose `poseNet` is null. */
     readonly poseReads: PoseReads | null;
     /**
