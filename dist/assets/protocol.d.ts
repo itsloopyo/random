@@ -7,6 +7,8 @@ export declare const LOC_W = 288;
 export declare const LOC_H = 224;
 /** One pose read: position and size, then the rotation as (x, y, z, w). */
 export declare const POSE_READ_FLOATS = 7;
+/** An error's message, for a reply or a status line. */
+export declare const describe: (e: unknown) => string;
 /** Page to lane worker, and to each pose worker: the port the tracker worker asks it over. */
 export interface PortInit {
     port: MessagePort;

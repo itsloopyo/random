@@ -9,4 +9,3 @@ ort.env.wasm.numThreads = 1;
 ort.env.logLevel = 'error';
 export { ort };
 export const sessionOptions = (backend) => ({ executionProviders: [backend], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
-export const describe = (e) => (e instanceof Error ? e.message : String(e));

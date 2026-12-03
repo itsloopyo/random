@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
+// In an iOS or iPadOS app built with Capacitor, the tracker is Apple's own face tracking: the
+// app's HeadshotARKit plugin (src/ios/HeadshotARKitPlugin.swift, dist/ios in the package)
+// speaks the native tracker's lines, and this is the page's end of it, a NativeHost to give
+// startHeadTracker as `native`. In a web view the browser's own tracker cannot run (WebKit on
+// iOS will not give ONNX Runtime's WebAssembly the memory it asks for), and ARKit reads the
+// face on the Neural Engine at the camera's rate, whatever the page draws. Its poses are smoothed
+// in the page as the page's tracker smooths its own (src/smoothed.ts).
+import { describe } from './checks.js';
 import { smoothedHost } from './smoothed.js';
 /**
  * The app's ARKit tracker, as a NativeHost to give startHeadTracker (or prepareHeadTracker)
@@ -57,7 +65,7 @@ function hostFor(plugin) {
             // (A line not sent fails what waits on its answer at once, with why, rather than when that wait gives up.)
             const to = listeningTo;
             void plugin.send({ line }).catch((e) => {
-                const message = `a line could not be sent to the ARKit tracker: ${e instanceof Error ? e.message : String(e)}`;
+                const message = `a line could not be sent to the ARKit tracker: ${describe(e)}`;
                 if (to && to === listeningTo)
                     to(JSON.stringify({ type: 'error', message }));
                 else

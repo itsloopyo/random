@@ -4,7 +4,7 @@
 // app starts and the page reaches through a NativeHost the app gives it. The program opens the
 // camera and reads the head on native threads, so nothing the page draws or computes holds it
 // up; the page is sent each pose, and draws between them as it does in the browser.
-import { CentreRefusedError, checkFov, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS } from './checks.js';
+import { CentreRefusedError, checkFov, checkPoseReads, checkSmoothing, DEFAULT_POSE_READS, describe } from './checks.js';
 import { PoseFeed } from './feed.js';
 /** Another tracker was started on the same host, which ended this one's program. */
 export class NativeTakenOver extends Error {
@@ -37,7 +37,7 @@ export async function prepareNative(host, options) {
     }
     catch (e) {
         prepared.dispose();
-        throw new Error(`headshot: the native tracker could not be started: ${e instanceof Error ? e.message : String(e)}`);
+        throw new Error(`headshot: the native tracker could not be started: ${describe(e)}`);
     }
     if (!opened) {
         // (A host whose open was overtaken by another may say it has none: the other has the tracker.)

@@ -8,6 +8,8 @@ export declare class FrameFill {
     private speed;
     /** The speed from the two poses before the latest. */
     private speedBefore;
+    /** Where the latest pose is carried on to, worked out in at() (kept, as at() runs every drawn frame). */
+    private target;
     private shown;
     private shownAt;
     /** A new centre came, and is yet to be drawn. */

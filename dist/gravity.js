@@ -25,6 +25,7 @@ export class GravityReader {
     from = 0;
     timer = 0;
     decided = false;
+    byGravity = false;
     listening = false;
     constructor(camera, decide, reading) {
         this.camera = camera;
@@ -44,7 +45,7 @@ export class GravityReader {
     }
     /** The tracker let its level go (its frames turned a way it was not told): gravity is read again. */
     readAgain() {
-        if (this.decided)
+        if (this.byGravity)
             this.listen();
     }
     stop() {
@@ -56,6 +57,7 @@ export class GravityReader {
         if (this.decided)
             return;
         this.decided = true;
+        this.byGravity = byGravity;
         clearTimeout(this.timer);
         if (!byGravity)
             this.unlisten();

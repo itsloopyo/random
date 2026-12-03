@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
+/** An error's message, for a message of the package's own. */
+export const describe = (e) => (e instanceof Error ? e.message : String(e));
 const FILTERS = ['off', 'accela', 'one-euro', 'steady', 'hold'];
 const AFTER_HOLD_FILTERS = ['one-euro', 'accela'];
 /** Whether the browser says it is a phone or tablet: an Android, iPhone or iPad user agent, or userAgentData.mobile. */

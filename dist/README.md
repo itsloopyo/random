@@ -34,6 +34,59 @@ function draw() {
 requestAnimationFrame(draw);
 ```
 
+## Add it to a game with Claude Code
+
+Each release's packages are published on https://github.com/itsloopyo/rt-testing, with a Claude
+Code plugin. Its one skill, `head-tracking`, looks at a project, says everything it is about to
+change, the credit the models' licence requires included, and waits for a go-ahead. Then it
+installs that release's package, or upgrades the one there, and wires it up: the view, a setting
+for the player, a camera choice, recenter and the credit.
+
+```sh
+claude --plugin-url https://github.com/itsloopyo/rt-testing/releases/latest/download/claude_plugin.zip
+```
+
+Then "add head tracking to my game", or "upgrade head tracking". It covers Godot, Unity and
+Unreal projects, web games, Electron apps, games on their own engine (the C library) and
+Capacitor iPhone and iPad apps, and says what is ready for Android. Another coding agent can
+unpack that `claude_plugin.zip` and follow its `skills/head-tracking/SKILL.md`. The skill's
+source is `distribution/claude-plugin/skills/head-tracking`: `SKILL.md`, and a guide for each
+kind of project in `platforms`.
+
+To try the skill from this checkout on a project of your own, with nothing published:
+
+```sh
+pixi run -e native try-skill godot C:/games/my-godot-game
+pixi run -e native try-skill unity C:/games/my-unity-game --agent "claude --model sonnet"
+pixi run -e native try-skill web C:/games/my-three-game --agent codex
+pixi run -e native try-skill c C:/games/my-engine --agent "opencode --prompt" --prompt "Check the head tracking."
+```
+
+It builds the package named (`godot`, `unity`, `unreal`, `c`, `web` or `android`, as
+`release.json` names them), makes the plugin with only that package in
+`release/engines/try-<package>`, and starts the agent in the project without pixi's environment,
+asking it to add head tracking unless `--prompt` says otherwise. Claude Code, with or without
+`--agent`, starts with the plugin loaded and `release/engines` added with `--add-dir`. Any other
+agent gets the prompt as its last argument, with the path of the skill's `SKILL.md` added.
+Claude Code has to be installed either way: making the plugin runs `claude plugin validate`.
+
+The skill then works as it would from a release, except:
+
+- The package is this checkout's code under `Cargo.toml`'s version, which is the last release's
+  until the next one is cut. To try an upgrade, use a project with an older release. A project
+  the trial installs into holds a build no release has: use a copy, not a game you ship from.
+- The package has libraries for this machine only, so the skill says other systems get no
+  tracking where a release would cover them.
+- It looks for no newer release.
+- Claude Code reads the skill's own files without asking. They are outside the project, so
+  without `--add-dir` each read needs approval: a headless `claude -p` run was refused them.
+- `android` installs nothing: it shows what the skill tells an Android project.
+
+The packages build with the pixi tasks `tools/try_skill.py` names, and need what those need:
+Unreal Engine 5.8 for `unreal`, Windows x64 for `c`, Windows or macOS and Docker for `web`, and
+Docker for `android`. On Windows the first build of any of them but `android` also builds ONNX
+Runtime from source (`tools/build_onnxruntime.py`), which takes an hour or more, once per user.
+
 ## Try it
 
 You need Docker and [pixi](https://pixi.sh). Build the package first:
@@ -178,7 +231,7 @@ own if you want one.
 ### Smoothing
 
 ```js
-tracker.setSmoothing({ filter: 'hold', amount: 1.0, holdMoves: 1.0, afterHold: 0.75, afterHoldFilter: 'accela' });
+tracker.setSmoothing({ filter: 'hold', amount: 1.0, holdMoves: 1.0, afterHold: 1.0, afterHoldFilter: 'accela' });
 ```
 
 Those are the defaults, exported as `DEFAULT_SMOOTHING`.
@@ -201,7 +254,7 @@ it followed a turn 7 to 10 ms behind the pose on the owner's recordings. It has 
 still head steady and follows a moving one without the lag a fixed filter adds to slow turns.
 
 The filter after it smooths a moving head, and the pose trails the head by more the higher
-`afterHold` is. The default is `accela` at 0.75 with `holdMoves` at 1. On the owner's
+`afterHold` is. The default is `accela` at 1 with `holdMoves` at 1. On the owner's
 recordings, with `hold` at 0.5 and `holdMoves` at 0.5, `accela` at 0.65 trailed a turn of 5 to
 20 degrees a second by about 0.14 s and a faster one by about 0.09 s. `one-euro` at 0.75
 trailed by as much and was smoother on a move, but a still head swayed under it by about a
@@ -460,7 +513,8 @@ Things to know:
 
 - The tracker ends when its page stops it, reloads or closes, or the app quits.
 - A page that can reach it can turn the camera on without Electron's permission checks. If your
-  app shows pages it didn't write, pass `allow` to decide per request.
+  app shows pages it didn't write, pass `allow` to decide per request. A command it refuses ends
+  that page's tracker with an error.
 - With electron-builder, list the system folders and `models` under `asarUnpack`: a program
   can't run from inside an asar archive. If you move `dist/host`, pass its folder as `dir`.
 - On macOS the camera is requested in your app's name, so `Info.plist` needs
@@ -527,10 +581,9 @@ into the game's own process, and behave the same way:
   after the last packet the webcam opens again. A sender on this machine is only eased between
   frames; one on another machine gets cameraunlock-core's remote smoothing.
 
-Each release's engine packages are published on https://github.com/itsloopyo/rt-testing, with
-a Claude Code plugin that installs them into a project, or upgrades them, and wires them up:
-`claude --plugin-url https://github.com/itsloopyo/rt-testing/releases/download/vX.Y.Z/claude_plugin.zip`,
-then "add head tracking to my Unreal project". Its skills are in `distribution/claude-plugin`.
+Each release's engine packages are published on https://github.com/itsloopyo/rt-testing, and
+the plugin's skill installs them into a project, or upgrades them, and wires them up
+([Add it to a game with Claude Code](#add-it-to-a-game-with-claude-code)).
 
 To build a package yourself:
 
@@ -555,9 +608,15 @@ and anything that can call C can use it the same way (C#'s `DllImport`, Python's
 pixi run -e native cargo build --release --locked -p headshot-engine
 ```
 
+`pixi run -e native c-library` builds it as a package, on Windows x64 only so far, in
+`target/c-library/headshot`: the library with ONNX Runtime's, the header, `Native.cs`, the
+models and the licences. Each release publishes that package on the downloads repository, with
+the README and `example.c` in `distribution/c-library`.
+
 Ship it with ONNX Runtime's library beside it (`pixi run -e native native-onnxruntime` puts it
-in `packages/headshot/build/native`, built from source on Windows), the three models from `models/`
-and the `models/geocalib` folder as it is, licence included.
+in `packages/headshot/build/native/<platform>`, built from source on Windows), the three models from
+`models/` it reads (`head-localizer.onnx`, `head-landmarks.onnx` and `pose-c4-int8conv.onnx`) with
+`models/LICENSE`, and the `models/geocalib` folder as it is, licence included.
 
 ```c
 #include "headshot_engine.h"
@@ -768,11 +827,12 @@ browser.
 ## Building
 
 Everything builds in Docker containers through pixi, except what has to build on the machine
-it is for: `native`, `native-test`, `vision` and `ios-xcframework`.
+it is for: the tasks of the `native` environment (`pixi run -e native ...`), such as `native`,
+`native-test`, `vision`, `ios-xcframework` and the engine packages and their tests.
 
 | Task | What it does |
 |------|--------------|
-| `pixi run test` | The Rust tests, then builds the package and tests its native host side. |
+| `pixi run test` | The Rust tests, then builds the package and tests its native host side, and clippy, which fails on any warning. |
 | `pixi run package` | Same as `test`; the package is the `dist` it leaves. |
 | `pixi run lint` | Clippy. |
 | `pixi run native` | The native tracker for this machine. |
@@ -786,22 +846,27 @@ it is for: `native`, `native-test`, `vision` and `ios-xcframework`.
 | `pixi run -e native unity-package` | The Unity package's libraries and models for this machine. |
 | `pixi run -e native unreal-plugin` | The Unreal plugin for this machine (needs Unreal Engine 5.8). |
 | `pixi run -e native unreal-test` | Its tests in the Unreal editor (needs `HEADSHOT_REPLAY_HCR`). |
+| `pixi run -e native c-library` | The C library package (Windows x64 only so far), in `target/c-library/headshot`. |
 | `pixi run release patch\|minor\|major` | Cuts a release (`tools/release.py`). |
-| `pixi run -e native publish-engines vX.Y.Z` | After a release: the engine packages and the Claude Code plugin, on the downloads repository, as a prerelease. |
-| `pixi run -e native publish-engines-local` | The same, tested and built into `release/engines` only, to try the skills. Publishes nothing. |
+| `pixi run -e native publish-engines vX.Y.Z` | After a release: every package and the Claude Code plugin, on the downloads repository, as a prerelease. |
+| `pixi run -e native publish-engines-local` | The same, tested and built into `release/engines` only, to try the skill. Publishes nothing. |
+| `pixi run -e native try-skill <package> <project>` | The skill tried on a project of yours, with that package alone (`tools/try_skill.py`). Publishes nothing. |
 
 A release is two steps. `pixi run release` runs the suite, bumps the version, tags it and
 pushes, and the tag's workflow publishes this repository's GitHub Release. Once that is out,
 `publish-engines`, on a Windows machine with Godot, Unreal Engine 5.8 and an editor of each Unity LTS line
-(`engines/unity/README.md`), and with the tag checked out, tests and builds the Godot, Unity and Unreal packages and publishes them on
-https://github.com/itsloopyo/rt-testing as a prerelease, with `claude_plugin.zip`, after checking
-that each file GitHub serves is the one built. The plugin carries the address and SHA-256 of each
-package, so it only ever installs that release's files. Once the prerelease has been tried,
-`python -I tools/publish_engines.py vX.Y.Z --promote` makes it the latest release and points
-rt-testing's README and marketplace (`claude plugin marketplace add itsloopyo/rt-testing`) at it.
-`pixi run -e native publish-engines-local` tests and builds it all into `release/engines` at
-`Cargo.toml`'s version without publishing, to try the skills with
-`claude --plugin-dir release/engines/claude-plugin`. The engine packages
+(`engines/unity/README.md`), and with the tag checked out, tests and builds the Godot, Unity and Unreal packages, builds the
+C library package, and publishes them on https://github.com/itsloopyo/rt-testing as a prerelease,
+with the npm package and the Android library from this repository's release and with
+`claude_plugin.zip`, after checking that each file GitHub serves is the one built. This
+repository is private, so that is where a game's developer gets every one of them. The plugin
+carries the address and SHA-256 of each package, so it only ever installs that release's files.
+Once the prerelease has been tried, `python -I tools/publish_engines.py vX.Y.Z --promote` makes
+it the latest release, points rt-testing's README and marketplace
+(`claude plugin marketplace add itsloopyo/rt-testing`) at it, and checks that the address above
+serves its plugin. `pixi run -e native publish-engines-local` tests and builds it all into
+`release/engines` at `Cargo.toml`'s version without publishing, to try the skill with
+`claude --plugin-dir release/engines/claude-plugin`. The engine packages and the C library
 have Windows x64 libraries only for now.
 
 ## Status
@@ -816,8 +881,8 @@ have Windows x64 libraries only for now.
     native tracker's poses.
   - Unreal: its tests pass in the Unreal 5.8 editor, the same recording among them, with Unreal's
     own ONNX Runtime loaded beside it.
-  - Unity: not yet run in Unity (no licence on the build machine). Its code compiles against
-    Unity 2021.3, and its C# calls give the recording's poses from a .NET program.
+  - Unity: its editor tests pass in batch mode in Unity 2021.3, 2022.3, 6000.0, 6000.3 and 6000.6,
+    the same recording among them. Not yet run with a live camera.
 - iOS plugin: run in an app on an iPad; its poses have not yet been checked on a device. The
   Swift package has not been built.
 - Accuracy with the defaults and the pose net v0.0.3 ran, on a held-out recording with

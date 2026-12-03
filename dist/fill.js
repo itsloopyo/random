@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
-const ANGLES = ['yaw', 'pitch', 'roll'];
-const AXES = ['x', 'y', 'z', ...ANGLES];
+const AXES = ['x', 'y', 'z', 'yaw', 'pitch', 'roll'];
+/** AXES from here on are angles, which wrap. */
+const FIRST_ANGLE = 3;
 /** How far past its capture a pose is carried on at the head's speed. An axis slowing down is
  *  not carried on, or a quick stop is drawn past and swung back. */
 const PREDICT_MS = 66;
@@ -13,13 +14,17 @@ const EASE_PER_S = 15;
 /** A frame drawn this long after the last is drawn where the head is, not eased toward it. */
 const EASE_GAP_MS = 250;
 const wrap = (deg) => deg - 360 * Math.round(deg / 360);
-/** The core's from_euler_yxz (crates/headshot/src/quat.rs), so a drawn pose's quaternion agrees with its angles. */
-function quaternion(p) {
+/** Sets `p`'s quaternion from its angles as the core's from_euler_yxz (crates/headshot/src/quat.rs) does, so the
+ *  two agree. */
+function setQuaternion(p) {
     const hy = (p.yaw * Math.PI) / 360, hx = (p.pitch * Math.PI) / 360, hz = (-p.roll * Math.PI) / 360;
-    const [cy, sy, cx, sx, cz, sz] = [Math.cos(hy), Math.sin(hy), Math.cos(hx), Math.sin(hx), Math.cos(hz), Math.sin(hz)];
-    const q = [cy * cx * cz + sy * sx * sz, cy * sx * cz + sy * cx * sz, sy * cx * cz - cy * sx * sz, cy * cx * sz - sy * sx * cz];
-    const n = Math.hypot(...q);
-    return { qw: q[0] / n, qx: q[1] / n, qy: q[2] / n, qz: q[3] / n };
+    const cy = Math.cos(hy), sy = Math.sin(hy), cx = Math.cos(hx), sx = Math.sin(hx), cz = Math.cos(hz), sz = Math.sin(hz);
+    const w = cy * cx * cz + sy * sx * sz, x = cy * sx * cz + sy * cx * sz, y = sy * cx * cz - cy * sx * sz, z = cy * cx * sz - sy * sx * cz;
+    const n = Math.hypot(w, x, y, z);
+    p.qw = w / n;
+    p.qx = x / n;
+    p.qy = y / n;
+    p.qz = z / n;
 }
 /** The poses drawn between camera frames: see HeadTracker.poseAt. */
 export class FrameFill {
@@ -30,6 +35,8 @@ export class FrameFill {
     speed = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
     /** The speed from the two poses before the latest. */
     speedBefore = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+    /** Where the latest pose is carried on to, worked out in at() (kept, as at() runs every drawn frame). */
+    target = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
     shown = null;
     shownAt = -Infinity;
     /** A new centre came, and is yet to be drawn. */
@@ -44,11 +51,12 @@ export class FrameFill {
             this.unsettled--;
             this.shown = null;
         }
-        for (const a of AXES) {
+        const known = settled && pose && before && this.following && !pose.recentered && dt > 0 && dt <= SPEED_GAP_MS;
+        for (let i = 0; i < AXES.length; i++) {
+            const a = AXES[i];
             if (pose)
                 this.speedBefore[a] = this.speed[a];
-            const known = settled && pose && before && this.following && !pose.recentered && dt > 0 && dt <= SPEED_GAP_MS;
-            this.speed[a] = known ? (ANGLES.includes(a) ? wrap(pose[a] - before[a]) : pose[a] - before[a]) / dt : 0;
+            this.speed[a] = known ? (i >= FIRST_ANGLE ? wrap(pose[a] - before[a]) : pose[a] - before[a]) / dt : 0;
         }
         this.following = pose !== null;
         if (!pose)
@@ -77,16 +85,19 @@ export class FrameFill {
         if (this.shown && gap <= 0)
             return this.draw(false);
         const ahead = Math.min(Math.max(nowMs - p.captureMs, 0), PREDICT_MS);
-        const target = { ...p };
+        const target = this.target;
         for (const a of AXES) {
             const v = this.speed[a];
-            if (Math.abs(v) >= Math.abs(this.speedBefore[a]))
-                target[a] = p[a] + v * ahead;
+            target[a] = Math.abs(v) >= Math.abs(this.speedBefore[a]) ? p[a] + v * ahead : p[a];
         }
         const k = this.shown && gap <= EASE_GAP_MS ? 1 - Math.exp((-EASE_PER_S * gap) / 1000) : 1;
-        const s = { ...(this.shown ?? target), captureMs: p.captureMs };
-        for (const a of AXES)
-            s[a] = ANGLES.includes(a) ? wrap(s[a] + wrap(target[a] - s[a]) * k) : s[a] + (target[a] - s[a]) * k;
+        const s = { ...(this.shown ?? p), captureMs: p.captureMs };
+        for (let i = 0; i < AXES.length; i++) {
+            const a = AXES[i];
+            if (!this.shown)
+                s[a] = target[a];
+            s[a] = i >= FIRST_ANGLE ? wrap(s[a] + wrap(target[a] - s[a]) * k) : s[a] + (target[a] - s[a]) * k;
+        }
         this.shown = s;
         this.shownAt = nowMs;
         return this.draw(true);
@@ -95,7 +106,9 @@ export class FrameFill {
         const recentered = fresh && this.centredAfresh;
         if (fresh)
             this.centredAfresh = false;
-        return { ...this.shown, recentered, ...quaternion(this.shown) };
+        const drawn = { ...this.shown, recentered };
+        setQuaternion(drawn);
+        return drawn;
     }
     stop() {
         this.latest = null;

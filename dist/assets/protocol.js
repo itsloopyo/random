@@ -8,3 +8,5 @@ export const LOC_W = 288;
 export const LOC_H = 224;
 /** One pose read: position and size, then the rotation as (x, y, z, w). */
 export const POSE_READ_FLOATS = 7;
+/** An error's message, for a reply or a status line. */
+export const describe = (e) => (e instanceof Error ? e.message : String(e));

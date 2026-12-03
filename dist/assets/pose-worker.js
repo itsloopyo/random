@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
-import { CROP_FLOATS, POSE_READ_FLOATS } from './protocol.js';
+import { CROP_FLOATS, describe, POSE_READ_FLOATS } from './protocol.js';
 async function load() {
     const fetchBytes = async (name) => {
         const r = await fetch(new URL(name, import.meta.url));
@@ -31,7 +31,7 @@ self.onmessage = async (e) => {
         ({ net, simd } = await load());
     }
     catch (err) {
-        port.postMessage({ id: -1, error: `the pose net did not load: ${err instanceof Error ? err.message : String(err)}` });
+        port.postMessage({ id: -1, error: `the pose net did not load: ${describe(err)}` });
         return;
     }
     /** Why the module stopped, once it has: after a trap its state is not to be trusted again. */
@@ -52,7 +52,7 @@ self.onmessage = async (e) => {
         catch (err) {
             if (err instanceof WebAssembly.RuntimeError)
                 trapped = `it stopped on an internal error (${err.message})`;
-            port.postMessage({ id, error: `the pose net: ${err instanceof Error ? err.message : String(err)}` });
+            port.postMessage({ id, error: `the pose net: ${describe(err)}` });
         }
     };
     port.postMessage({ id: -1, output: new Float32Array(0), simd });

@@ -1,5 +1,5 @@
 import type { CameraTilt, CameraTiltReport } from '../types.js';
-import type { TiltReply, TiltRequest } from './protocol.js';
+import { type TiltReply, type TiltRequest } from './protocol.js';
 /** The tracker's end of it: crates/headshot-wasm's HeadTracker. */
 export interface TiltTracker {
     startCameraTilt(): void;

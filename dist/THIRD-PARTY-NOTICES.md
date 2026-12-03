@@ -27,23 +27,31 @@ each system it was built for:
 | ONNX Runtime | 1.26.0 | MIT | Its shared library, in the system's folder, with `onnxruntime.LICENSE` and `onnxruntime.ThirdPartyNotices.txt` beside it. On Windows it is built from the source of the commit the NuGet package `Microsoft.ML.OnnxRuntime` 1.26.0 names, with the C runtime and the libraries it builds with (listed in its ThirdPartyNotices) linked in (`tools/build_onnxruntime.py`), and the two files come from that source. Elsewhere it is from that NuGet package (fetched and checked against a digest by `tools/fetch_onnxruntime.py`), and so are the two files |
 | Rust crates | as locked in `Cargo.lock` | each its own | Compiled into `headshot-tracker`; each crate's licence files are in the system's folder under `licenses/rust`, gathered at build time by `tools/native_bundle.py` |
 | Rust standard library | `rust` in `pixi.toml` | MIT OR Apache-2.0 | Compiled into `headshot-tracker`; its copyright file is `licenses/rust/RUST-STANDARD-LIBRARY-COPYRIGHT.html` in the system's folder |
-| headshot-vision (`darwin-arm64` only, from `pixi run vision`) | this repository | MIT, ISC for the opentrack ports and MIT (USC Institute for Creative Technologies) for the ICT-FaceKit points, below | The program in the system's folder: `vision/` linked with `headshot-ffi` and the `headshot` crate, whose crates' licences are among those in `licenses/rust`; `LICENSE` and this file are at the top of `dist` |
+| headshot-vision (`darwin-arm64` only, from `pixi run vision`) | this repository | MIT, ISC for the opentrack ports, Apache-2.0 for the GeoCalib parts of `camera_tilt.rs` and MIT (USC Institute for Creative Technologies) for the ICT-FaceKit points, below | The program in the system's folder: `vision/` linked with `headshot-ffi` and the `headshot` crate, whose crates' licences are among those in `licenses/rust`; `LICENSE` and this file are at the top of `dist` |
 | GeoCalib pinhole weights, changed | release v1.0 | CC BY 4.0, copyright 2024 ETH Zurich | `dist/host/models/geocalib`, with its `LICENSE` beside it; on `darwin-arm64`, also the Core ML programs made from it for `headshot-vision` (`geocalib-pinhole-544x320.mlpackage`, `geocalib-pinhole-416x320.mlpackage`, written by `tools/coreml_models.py`) in `geocalib` in the system's folder, with the same `LICENSE` beside them |
 | Headshot models | see below | Headshot Model Licence, copyright itsloopyo | `dist/host/models`, with `models/LICENSE` beside them; on `darwin-arm64`, also the Core ML nets made from them (`pose-c4-b4.mlpackage`, `pose-c4-b1.mlpackage`, `head-localizer.mlpackage`, `head-landmarks.mlpackage`, written by `tools/coreml_models.py`) in the system's folder, with `models/LICENSE` beside them as `models.LICENSE` |
 
-The Godot addon, the Unity package and the Unreal plugin (`godot-addon`, `unity-package` and
-`unreal-plugin` in `pixi.toml`) also carry the changed GeoCalib pinhole weights (CC BY 4.0,
-copyright 2024 ETH Zurich), each with its licence beside it: `models/geocalib` in the addon,
-`Runtime/Resources/Headshot/geocalib` in the package (the licence as `LICENSE.txt`) and
-`Models/geocalib` in the plugin. Each also has a copy of that licence, `geocalib.LICENSE`, among
-its licences.
+The Godot addon, the Unity package, the Unreal plugin and the C library package (`godot-addon`,
+`unity-package`, `unreal-plugin` and `c-library` in `pixi.toml`) each contain, for each system they
+were built for, the following. Their licences folder is `licenses` in the addon and the C library
+package, `Licenses~` in the Unity package and `Licenses` in the plugin.
+
+| Component | Version | Licence | Where it is |
+|-----------|---------|---------|-------------|
+| headshot-runtime's code (`headshot-engine`, `headshot-host`, `headshot-ort` and the `headshot` crate), with the opentrack ports and the GeoCalib code below | this repository | MIT, ISC for the opentrack ports, and Apache-2.0 for the GeoCalib parts of `camera_tilt.rs` | Compiled into the `headshot_engine` library; `LICENSE` and this file are in the licences folder |
+| ONNX Runtime | 1.26.0, the same build as the native tracker's above | MIT | Its shared library beside the `headshot_engine` library, with `onnxruntime.LICENSE` and `onnxruntime.ThirdPartyNotices.txt` in the licences folder |
+| Rust crates | as locked in `Cargo.lock` | each its own | Compiled into the `headshot_engine` library; each crate's licence files are in the licences folder under `rust`, gathered at build time by `tools/native_bundle.py` |
+| Rust standard library | `rust` in `pixi.toml` | MIT OR Apache-2.0 | Compiled into the `headshot_engine` library; its copyright file is `rust/RUST-STANDARD-LIBRARY-COPYRIGHT.html` in the licences folder |
+| godot-cpp (the Godot addon only) | commit `fbbf9ec` (`godot-4.3-stable`), pinned in `tools/godot_addon.py` | MIT, copyright Godot Engine contributors | Compiled into the `headshot_godot` library; its licence is `godot-cpp.LICENSE.md` in the licences folder |
+| GeoCalib pinhole weights, changed | release v1.0 | CC BY 4.0, copyright 2024 ETH Zurich | `models/geocalib` in the addon and the C library package, `Runtime/Resources/Headshot/geocalib` in the Unity package (the licence as `LICENSE.txt`) and `Models/geocalib` in the plugin, each with its licence beside it, and a copy of that licence, `geocalib.LICENSE`, in the licences folder |
+| Headshot models | see below | Headshot Model Licence, copyright itsloopyo | `models` in the addon and the C library package and `Models` in the plugin, with `models/LICENSE` beside them, and `Runtime/Resources/Headshot` in the Unity package (as `.bytes` files, with the licence beside them as `MODELS-LICENSE.txt`); also the licence as `MODELS-LICENSE` in the licences folder |
 
 An iOS static library built from this repository (`pixi run ios-lib`, then
 `ios-xcframework`) contains `headshot-ffi` and the `headshot` crate:
 
 | Component | Version | Licence | Where it is |
 |-----------|---------|---------|-------------|
-| headshot-runtime's code, with the opentrack ports and the ICT-FaceKit points below | this repository | MIT, ISC for the opentrack ports, and MIT (USC Institute for Creative Technologies) for the ICT-FaceKit points | Compiled into `libheadshot_ffi.a`; `ios-lib` copies `LICENSE` and this file into `swift/HeadshotARKit/build` |
+| headshot-runtime's code, with the opentrack ports, the GeoCalib code and the ICT-FaceKit points below | this repository | MIT, ISC for the opentrack ports, Apache-2.0 for the GeoCalib parts of `camera_tilt.rs`, and MIT (USC Institute for Creative Technologies) for the ICT-FaceKit points | Compiled into `libheadshot_ffi.a`; `ios-lib` copies `LICENSE` and this file into `swift/HeadshotARKit/build` |
 | Rust crates | as locked in `Cargo.lock` | each its own | Compiled into `libheadshot_ffi.a`; each crate's licence files are in `swift/HeadshotARKit/build/licenses/rust`, gathered at build time by `tools/crate-licenses.sh` |
 | Rust standard library | the toolchain in `docker/rust.Dockerfile` | MIT OR Apache-2.0 | Compiled into `libheadshot_ffi.a`; its copyright file is `swift/HeadshotARKit/build/licenses/rust/RUST-STANDARD-LIBRARY-COPYRIGHT.html` |
 
@@ -52,7 +60,7 @@ An Android library built from this repository (`pixi run android-lib`) contains 
 
 | Component | Version | Licence | Where it is |
 |-----------|---------|---------|-------------|
-| headshot-runtime's code, with the opentrack ports below | this repository | MIT, and ISC for the ported parts | Compiled into `libheadshot_jni.so`; `android-lib` copies `LICENSE` and this file into `android/build` |
+| headshot-runtime's code, with the opentrack ports and the GeoCalib code below | this repository | MIT, ISC for the opentrack ports, and Apache-2.0 for the GeoCalib parts of `camera_tilt.rs` | Compiled into `libheadshot_jni.so`; `android-lib` copies `LICENSE` and this file into `android/build` |
 | Rust crates | as locked in `Cargo.lock` | each its own | Compiled into `libheadshot_jni.so`; each crate's licence files are in `android/build/licenses/rust`, gathered at build time by `tools/crate-licenses.sh` |
 | Rust standard library | the toolchain in `docker/android.Dockerfile` | MIT OR Apache-2.0 | Compiled into `libheadshot_jni.so`; its copyright file is `android/build/licenses/rust/RUST-STANDARD-LIBRARY-COPYRIGHT.html` |
 

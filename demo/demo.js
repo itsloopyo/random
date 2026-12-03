@@ -184,7 +184,9 @@ function trailBegun() {
   trail = { from: Date.now(), backend: null, ended: false, seconds: [] };
   keepTrail();
   letTrailGo?.();
-  navigator.locks?.request(TRAIL, () => new Promise((done) => (letTrailGo = done)));
+  // (A lock granted once its run has ended, or another has begun, is let go at once.)
+  const mine = trail;
+  navigator.locks?.request(TRAIL, () => new Promise((done) => (trail === mine && !mine.ended ? (letTrailGo = done) : done())));
 }
 function trailEnded(error) {
   if (!trail || trail.ended) return;

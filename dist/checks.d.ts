@@ -1,4 +1,6 @@
 import type { PoseReads, Smoothing } from './types.js';
+/** An error's message, for a message of the package's own. */
+export declare const describe: (e: unknown) => string;
 /** Whether the browser says it is a phone or tablet: an Android, iPhone or iPad user agent, or userAgentData.mobile. */
 export declare function handheld(): boolean;
 export declare function checkFov(fovDeg: number): void;

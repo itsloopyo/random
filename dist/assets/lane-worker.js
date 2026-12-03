@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
-import { describe, ort, sessionOptions } from './onnx.js';
-import { CROP, CROP_FLOATS, LOC_H, LOC_W } from './protocol.js';
+import { ort, sessionOptions } from './onnx.js';
+import { CROP, CROP_FLOATS, describe, LOC_H, LOC_W } from './protocol.js';
 const options = sessionOptions('wasm');
 self.onmessage = async (e) => {
     const port = e.data.port;

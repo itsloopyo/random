@@ -8,8 +8,8 @@
 // The pose net runs in the pose workers on the CPU, asked over ports, or here on WebGPU; the
 // landmark net runs here and the lane's nets in the lane worker, on ONNX Runtime.
 import init, { HeadTracker, poseReadsPerFrame } from './headshot_wasm.js';
-import { describe, ort, sessionOptions } from './onnx.js';
-import { CROP, CROP_FLOATS, POSE_READ_FLOATS } from './protocol.js';
+import { ort, sessionOptions } from './onnx.js';
+import { CROP, CROP_FLOATS, describe, POSE_READ_FLOATS } from './protocol.js';
 import { TiltWatch } from './tilt.js';
 const post = (m) => self.postMessage(m);
 const model = (name) => new URL(`./models/${name}`, import.meta.url).href;

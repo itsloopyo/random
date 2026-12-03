@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
+import { describe } from './checks.js';
 /**
  * How a running browser tracker's camera frames reach its tracker worker: straight from a copy
  * of the camera's track where the browser can hand one to a worker, and otherwise taken from
@@ -103,7 +104,7 @@ export class CameraFrames {
             }
             catch (e) {
                 frame?.close();
-                return this.fail(new Error(`headshot: a camera frame could not be sent to the tracker: ${e instanceof Error ? e.message : String(e)}`));
+                return this.fail(new Error(`headshot: a camera frame could not be sent to the tracker: ${describe(e)}`));
             }
         }
         this.callback = this.video.requestVideoFrameCallback(this.onFrame);
@@ -135,7 +136,7 @@ export class CameraFrames {
             // (This browser cannot hand the stream or the track to a worker: the frames are taken on the page.)
             if (e instanceof DOMException && e.name === 'DataCloneError')
                 return false;
-            throw new Error(`headshot: the camera's frames could not be sent to the tracker worker: ${e instanceof Error ? e.message : String(e)}`);
+            throw new Error(`headshot: the camera's frames could not be sent to the tracker worker: ${describe(e)}`);
         }
         this.where = 'worker';
         // The tracker's copy goes on when the page lets its own camera go, so it is let go with it:

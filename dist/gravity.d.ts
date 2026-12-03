@@ -13,6 +13,7 @@ export declare class GravityReader {
     private from;
     private timer;
     private decided;
+    private byGravity;
     private listening;
     constructor(camera: MediaStreamTrack | undefined, decide: (byGravity: boolean) => void, reading: (x: number, y: number, z: number, screenAngle: number) => void);
     start(): void;

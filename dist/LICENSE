@@ -2,7 +2,9 @@ This licence covers headshot-runtime's source code. Parts of crates/headshot/src
 tracker.rs, preprocess.rs and quat.rs are ported from opentrack and are also under its ISC
 licence: see THIRD-PARTY-NOTICES.md. The face points in crates/headshot-ffi/src/pnp.rs are
 taken from ICT-FaceKit's mesh, copyright USC Institute for Creative Technologies, under its MIT
-licence (also in THIRD-PARTY-NOTICES.md). The Headshot models in models/ are under the Headshot
+licence (also in THIRD-PARTY-NOTICES.md). Parts of crates/headshot/src/camera_tilt.rs reproduce
+GeoCalib's code, copyright 2024 ETH Zurich, and are also under its Apache License 2.0 (its text
+is in THIRD-PARTY-NOTICES.md). The Headshot models in models/ are under the Headshot
 Model Licence in models/LICENSE.
 
 MIT License

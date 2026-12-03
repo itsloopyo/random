@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 itsloopyo
+import { describe } from './protocol.js';
 export class TiltWatch {
     tracker;
     spawn;
@@ -98,7 +99,7 @@ export class TiltWatch {
         }
         catch (e) {
             // (A page whose policy refuses the worker, or a browser with no workers in workers: tracking goes on.)
-            this.failed(`the camera tilt worker could not be started: ${e instanceof Error ? e.message : String(e)}`);
+            this.failed(`the camera tilt worker could not be started: ${describe(e)}`);
         }
     }
     started() {

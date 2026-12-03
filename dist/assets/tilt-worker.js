@@ -10,7 +10,8 @@
 // CPU build on one thread, where a read took 6 to
 // 8 s on a desktop. On a desktop's GPU a read took 1.5 s the first time and about 0.1 s after.
 import init, { measureCameraTilt } from './headshot_wasm.js';
-import { describe, ort, sessionOptions } from './onnx.js';
+import { ort, sessionOptions } from './onnx.js';
+import { describe } from './protocol.js';
 const post = (m) => self.postMessage(m);
 const MODEL = new URL('./models/geocalib/geocalib-pinhole-int8w.onnx', import.meta.url).href;
 /** A GPU read after the first (which compiles its shaders) slower than this goes to the CPU: half the fastest CPU read seen. */
