@@ -36,14 +36,14 @@ requestAnimationFrame(draw);
 
 ## Add it to a game with Claude Code
 
-Each release's packages are published on https://github.com/itsloopyo/rt-testing, with a Claude
-Code plugin. Its one skill, `head-tracking`, looks at a project, says everything it is about to
+Each release's packages are on this repository's
+[releases](https://github.com/itsloopyo/headshot-runtime/releases), with a Claude Code plugin. Its one skill, `head-tracking`, looks at a project, says everything it is about to
 change, the credit the models' licence requires included, and waits for a go-ahead. Then it
 installs that release's package, or upgrades the one there, and wires it up: the view, a setting
 for the player, a camera choice, recenter and the credit.
 
 ```sh
-claude --plugin-url https://github.com/itsloopyo/rt-testing/releases/latest/download/claude_plugin.zip
+claude --plugin-url https://github.com/itsloopyo/headshot-runtime/releases/latest/download/claude_plugin.zip
 ```
 
 Then "add head tracking to my game", or "upgrade head tracking". It covers Godot, Unity and
@@ -231,7 +231,7 @@ own if you want one.
 ### Smoothing
 
 ```js
-tracker.setSmoothing({ filter: 'hold', amount: 1.0, holdMoves: 1.0, afterHold: 1.0, afterHoldFilter: 'accela' });
+tracker.setSmoothing({ filter: 'hold', amount: 0.5, holdMoves: 0.5, afterHold: 0.5, afterHoldFilter: 'one-euro' });
 ```
 
 Those are the defaults, exported as `DEFAULT_SMOOTHING`.
@@ -242,7 +242,7 @@ Those are the defaults, exported as `DEFAULT_SMOOTHING`.
 | `amount` | For `hold`, `accela` and `one-euro`: 0 lightest to 1 heaviest. `steady` has no amount. |
 | `holdMoves` | For `hold`: how firmly an axis the head isn't moving is held while another moves, 0 to 1. |
 | `afterHold` | For `hold`: the amount of a second filter run after it, 0 for none. |
-| `afterHoldFilter` | That filter: `'accela'` (the default) or `'one-euro'`. |
+| `afterHoldFilter` | That filter: `'one-euro'` (the default) or `'accela'`. |
 
 No filter runs twice. `off` is the pose as the tracker read it.
 
@@ -254,7 +254,7 @@ it followed a turn 7 to 10 ms behind the pose on the owner's recordings. It has 
 still head steady and follows a moving one without the lag a fixed filter adds to slow turns.
 
 The filter after it smooths a moving head, and the pose trails the head by more the higher
-`afterHold` is. The default is `accela` at 1 with `holdMoves` at 1. On the owner's
+`afterHold` is. The default is `one-euro` at 0.5, with `hold` at 0.5 and `holdMoves` at 0.5. On the owner's
 recordings, with `hold` at 0.5 and `holdMoves` at 0.5, `accela` at 0.65 trailed a turn of 5 to
 20 degrees a second by about 0.14 s and a faster one by about 0.09 s. `one-euro` at 0.75
 trailed by as much and was smoother on a move, but a still head swayed under it by about a
@@ -581,8 +581,7 @@ into the game's own process, and behave the same way:
   after the last packet the webcam opens again. A sender on this machine is only eased between
   frames; one on another machine gets cameraunlock-core's remote smoothing.
 
-Each release's engine packages are published on https://github.com/itsloopyo/rt-testing, and
-the plugin's skill installs them into a project, or upgrades them, and wires them up
+Each release's engine packages are on this repository's releases, and the plugin's skill installs them into a project, or upgrades them, and wires them up
 ([Add it to a game with Claude Code](#add-it-to-a-game-with-claude-code)).
 
 To build a package yourself:
@@ -610,8 +609,8 @@ pixi run -e native cargo build --release --locked -p headshot-engine
 
 `pixi run -e native c-library` builds it as a package, on Windows x64 only so far, in
 `target/c-library/headshot`: the library with ONNX Runtime's, the header, `Native.cs`, the
-models and the licences. Each release publishes that package on the downloads repository, with
-the README and `example.c` in `distribution/c-library`.
+models and the licences. Each release carries that package, with the README and `example.c` in
+`distribution/c-library`.
 
 Ship it with ONNX Runtime's library beside it (`pixi run -e native native-onnxruntime` puts it
 in `packages/headshot/build/native/<platform>`, built from source on Windows), the three models from
@@ -848,26 +847,23 @@ it is for: the tasks of the `native` environment (`pixi run -e native ...`), suc
 | `pixi run -e native unreal-test` | Its tests in the Unreal editor (needs `HEADSHOT_REPLAY_HCR`). |
 | `pixi run -e native c-library` | The C library package (Windows x64 only so far), in `target/c-library/headshot`. |
 | `pixi run release patch\|minor\|major` | Cuts a release (`tools/release.py`). |
-| `pixi run -e native publish-engines vX.Y.Z` | After a release: every package and the Claude Code plugin, on the downloads repository, as a prerelease. |
+| `pixi run -e native publish-engines vX.Y.Z` | After a release: the engine packages and the Claude Code plugin, added to the release's draft, which it then publishes. |
 | `pixi run -e native publish-engines-local` | The same, tested and built into `release/engines` only, to try the skill. Publishes nothing. |
 | `pixi run -e native try-skill <package> <project>` | The skill tried on a project of yours, with that package alone (`tools/try_skill.py`). Publishes nothing. |
 
 A release is two steps. `pixi run release` runs the suite, bumps the version, tags it and
-pushes, and the tag's workflow publishes this repository's GitHub Release. Once that is out,
-`publish-engines`, on a Windows machine with Godot, Unreal Engine 5.8 and an editor of each Unity LTS line
-(`engines/unity/README.md`), and with the tag checked out, tests and builds the Godot, Unity and Unreal packages, builds the
-C library package, and publishes them on https://github.com/itsloopyo/rt-testing as a prerelease,
-with the npm package and the Android library from this repository's release and with
-`claude_plugin.zip`, after checking that each file GitHub serves is the one built. This
-repository is private, so that is where a game's developer gets every one of them. The plugin
-carries the address and SHA-256 of each package, so it only ever installs that release's files.
-Once the prerelease has been tried, `python -I tools/publish_engines.py vX.Y.Z --promote` makes
-it the latest release, points rt-testing's README and marketplace
-(`claude plugin marketplace add itsloopyo/rt-testing`) at it, and checks that the address above
-serves its plugin. `pixi run -e native publish-engines-local` tests and builds it all into
-`release/engines` at `Cargo.toml`'s version without publishing, to try the skill with
-`claude --plugin-dir release/engines/claude-plugin`. The engine packages and the C library
-have Windows x64 libraries only for now.
+pushes. The tag's workflow builds the npm package and the Android library and makes the GitHub
+Release as a draft, which consumers' bumps and the address above do not see. Once that has
+finished, `pixi run -e native publish-engines vX.Y.Z`, with the tag checked out on a Windows
+machine with Godot, Unreal Engine 5.8 and an editor of each Unity LTS line
+(`engines/unity/README.md`), tests and builds the Godot, Unity and Unreal packages and the C
+library package, and makes `claude_plugin.zip`. It adds them to the draft, checks that each file
+GitHub serves is the one it has, publishes the release as the latest and checks that the address
+above serves its plugin. The plugin carries the address and SHA-256 of each package, so it only
+ever installs that release's files. `pixi run -e native publish-engines-local` tests and builds
+it all into `release/engines` at `Cargo.toml`'s version without publishing, to try the skill with
+`claude --plugin-dir release/engines/claude-plugin`. The engine packages and the C library have
+Windows x64 libraries only for now.
 
 ## Status
 
